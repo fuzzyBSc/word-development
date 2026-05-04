@@ -847,9 +847,9 @@ const Router = {
 // ════════════════════════════════════════════════
 const SAMPLE = {
   informants: [
-    { id: 'inf-s1', name: 'Uncle Arthur Dodd',  community: 'Walgett',           role: 'Elder, Language Authority', notes: 'Recorded extensively from the 1960s–80s. Deep knowledge of traditional usage patterns and ceremonial language.', createdAt: '2022-03-15T00:00:00Z' },
-    { id: 'inf-s2', name: 'Aunty Rose Murray',   community: 'Lightning Ridge',   role: 'Language Teacher, Elder',   notes: 'Active in language revival programs since the 1990s. Strong knowledge of women\'s language traditions and everyday speech.', createdAt: '2022-06-01T00:00:00Z' },
-    { id: 'inf-s3', name: 'John Williams',        community: 'Tamworth (diaspora)', role: 'Language Learner, Researcher', notes: 'Doctoral research on Gamilaraay phonological patterns. Contributes analysis of neighbouring language word-formation strategies.', createdAt: '2023-09-01T00:00:00Z' }
+    { id: 'inf-s1', name: 'Elder, Walgett',           community: 'Walgett',             role: 'Elder, Language Authority',   notes: 'Recorded extensively from the 1960s–80s. Deep knowledge of traditional usage patterns and ceremonial language.', createdAt: '2022-03-15T00:00:00Z' },
+    { id: 'inf-s2', name: 'Elder, Lightning Ridge',   community: 'Lightning Ridge',     role: 'Language Teacher, Elder',     notes: 'Active in language revival programs since the 1990s. Strong knowledge of women\'s language traditions and everyday speech.', createdAt: '2022-06-01T00:00:00Z' },
+    { id: 'inf-s3', name: 'Researcher, Tamworth',     community: 'Tamworth (diaspora)', role: 'Language Learner, Researcher', notes: 'Doctoral research on Gamilaraay phonological patterns. Contributes analysis of neighbouring language word-formation strategies.', createdAt: '2023-09-01T00:00:00Z' }
   ],
   words: [
     {
@@ -863,15 +863,15 @@ const SAMPLE = {
       informantIds: ['inf-s1', 'inf-s2'],
       tags: [{ label: 'TK Attribution' }],
       status: 'endorsed',
-      proposedBy: 'Aunty Rose Murray',
+      proposedBy: 'Elder, Lightning Ridge',
       createdAt: '2024-08-10T00:00:00Z',
       updatedAt: '2024-11-01T00:00:00Z',
       alternatives: [
-        { id: 'alt-s1a', word: 'kaar', notes: 'Direct phonological adaptation of English "car". Simple, immediately understood by all speakers, consistent with borrowing strategies in related languages.', proposedBy: 'John Williams', createdAt: '2024-09-01T00:00:00Z', endorsements: [{ name: 'Mary T.', date: '2024-09-15T00:00:00Z' }] }
+        { id: 'alt-s1a', word: 'kaar', notes: 'Direct phonological adaptation of English "car". Simple, immediately understood by all speakers, consistent with borrowing strategies in related languages.', proposedBy: 'Researcher, Tamworth', createdAt: '2024-09-01T00:00:00Z', endorsements: [{ name: 'Mary T.', date: '2024-09-15T00:00:00Z' }] }
       ],
       endorsements: [
-        { name: 'Uncle Arthur Dodd',  role: 'Elder',              type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form honours the way the old people built new words — by reaching into what we already had.' },
-        { name: 'Aunty Rose Murray',  role: 'Elder',              type: 'cultural-authority', date: '2024-10-15T00:00:00Z', note: '' },
+        { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form honours the way the old people built new words — by reaching into what we already had.' },
+        { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2024-10-15T00:00:00Z', note: '' },
         { name: 'Sam B.',             role: 'Speaker',            type: 'speaker',            date: '2024-11-01T00:00:00Z', note: 'Using this with my kids already. It comes naturally.' }
       ]
     },
@@ -890,8 +890,8 @@ const SAMPLE = {
       createdAt: '2025-01-20T00:00:00Z',
       updatedAt: '2025-01-20T00:00:00Z',
       alternatives: [
-        { id: 'alt-s2a', word: 'dhawu-winha',  notes: 'dhawu (voice/word) + winha (hear/listen). "A thing for hearing voices." Simpler compound, slightly more transparent for learners.', proposedBy: 'Uncle Arthur Dodd', createdAt: '2025-02-01T00:00:00Z', endorsements: [{ name: 'Uncle Arthur Dodd', date: '2025-02-01T00:00:00Z' }, { name: 'Lisa K.', date: '2025-02-10T00:00:00Z' }] },
-        { id: 'alt-s2b', word: 'foon',          notes: 'Phonological borrowing from "phone". Consistent with how many Australian languages handle technology vocabulary — no invention required.', proposedBy: 'John Williams', createdAt: '2025-02-05T00:00:00Z', endorsements: [] }
+        { id: 'alt-s2a', word: 'dhawu-winha',  notes: 'dhawu (voice/word) + winha (hear/listen). "A thing for hearing voices." Simpler compound, slightly more transparent for learners.', proposedBy: 'Elder, Walgett', createdAt: '2025-02-01T00:00:00Z', endorsements: [{ name: 'Elder, Walgett', date: '2025-02-01T00:00:00Z' }, { name: 'Lisa K.', date: '2025-02-10T00:00:00Z' }] },
+        { id: 'alt-s2b', word: 'foon',          notes: 'Phonological borrowing from "phone". Consistent with how many Australian languages handle technology vocabulary — no invention required.', proposedBy: 'Researcher, Tamworth', createdAt: '2025-02-05T00:00:00Z', endorsements: [] }
       ],
       endorsements: [
         { name: 'Lisa K.', role: 'Speaker', type: 'speaker', date: '2025-02-10T00:00:00Z', note: '"Voice from country" — that meaning feels beautiful and exactly right to me.' }
@@ -913,8 +913,8 @@ const SAMPLE = {
       updatedAt: '2024-01-10T00:00:00Z',
       alternatives: [],
       endorsements: [
-        { name: 'Uncle Arthur Dodd',  role: 'Elder',              type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already using this word myself — it always made sense.' },
-        { name: 'Aunty Rose Murray',  role: 'Elder',              type: 'cultural-authority', date: '2023-10-01T00:00:00Z', note: '' },
+        { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already using this word myself — it always made sense.' },
+        { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2023-10-01T00:00:00Z', note: '' },
         { name: 'Language Committee', role: 'Cultural Authority', type: 'cultural-authority', date: '2024-01-10T00:00:00Z', note: 'Formally endorsed for inclusion in the main dictionary following review of archival sources.' }
       ]
     }
