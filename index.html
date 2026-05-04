@@ -668,6 +668,63 @@
       .main { padding: 1rem }
       .word-detail-word { font-size: 1.9rem }
     }
+
+    /* ── History view ── */
+    .history-list { display: flex; flex-direction: column }
+    .history-entry {
+      display: flex; gap: 0.875rem;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .history-entry:last-child { border-bottom: none }
+    .history-avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.72rem; color: var(--primary);
+      flex-shrink: 0; border: 1px solid var(--border);
+    }
+    .history-body { flex: 1; min-width: 0 }
+    .history-action { font-size: 0.875rem; font-weight: 500; color: var(--text) }
+    .history-meta { font-size: 0.75rem; color: var(--text-light); margin-top: 0.15rem }
+    .history-diff {
+      margin-top: 0.5rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; font-size: 0.78rem;
+    }
+    .diff-row { margin-bottom: 0.45rem }
+    .diff-row:last-child { margin-bottom: 0 }
+    .diff-label { font-weight: 700; color: var(--text-muted); text-transform: uppercase;
+                  font-size: 0.67rem; letter-spacing: 0.07em; margin-bottom: 0.1rem }
+    .diff-from { color: #9a2020; background: #fdf0f0; padding: 0.15rem 0.35rem;
+                 border-radius: 2px; word-break: break-word; display: block; margin-bottom: 0.12rem }
+    .diff-to   { color: #1a5a27; background: #edf8ef; padding: 0.15rem 0.35rem;
+                 border-radius: 2px; word-break: break-word; display: block }
+
+    /* ── Contributions ── */
+    .contrib-item { padding: 0.875rem 0; border-bottom: 1px solid var(--border) }
+    .contrib-item:last-child { border-bottom: none }
+    .contrib-header { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem }
+    .contrib-body { font-size: 0.875rem; line-height: 1.65; color: var(--text) }
+    .contrib-field-ref { font-size: 0.78rem; color: var(--text-muted); font-style: italic; margin-top: 0.2rem }
+    .contrib-meta { font-size: 0.75rem; color: var(--text-light); margin-top: 0.25rem }
+    .contrib-resolve-actions { display: flex; gap: 0.4rem; margin-top: 0.5rem }
+    .contrib-resolution {
+      margin-top: 0.35rem; padding: 0.3rem 0.6rem;
+      font-size: 0.78rem; color: var(--text-muted);
+      background: var(--bg); border-left: 3px solid var(--border); border-radius: 0 3px 3px 0;
+    }
+    /* contribution type badges */
+    .badge-ctype-research        { background: #e8f0fb; color: #1a3d7a }
+    .badge-ctype-edit-suggestion { background: #fdf3e0; color: #8a4e00 }
+    .badge-ctype-note            { background: var(--surface-2); color: var(--text-muted) }
+    .badge-ctype-source          { background: #f0e8fb; color: #5a1a8a }
+    .badge-ctype-parallel-form   { background: #e8f5eb; color: #1a5a27 }
+    .badge-ctype-query           { background: #fff0e0; color: #8a3a00 }
+    /* contribution status badges */
+    .badge-cstatus-open     { background: #fdf3e0; color: #8a4e00 }
+    .badge-cstatus-accepted { background: #e8f5eb; color: #1a5a27 }
+    .badge-cstatus-rejected { background: #fce8e8; color: #8a1a1a }
   </style>
 </head>
 <body>
@@ -739,6 +796,20 @@ const DB = {
   clearAll() {
     localStorage.removeItem(this.WORDS_KEY);
     localStorage.removeItem(this.INF_KEY);
+  },
+
+  // Write a change and append a HistoryEntry in one atomic call
+  updateWordWithHistory(id, patch, actor, actionText, diff) {
+    const words = this.getWords();
+    const i = words.findIndex(w => w.id === id);
+    if (i === -1) return null;
+    const entry = {
+      id: uuid(), actor: actor || 'Anonymous',
+      action: actionText, diff: diff || null, timestamp: now(),
+    };
+    const history = [...(words[i].history || []), entry];
+    words[i] = { ...words[i], ...patch, history, updatedAt: now() };
+    this.saveWords(words); return words[i];
   }
 };
 
@@ -763,6 +834,27 @@ function esc(s) {
 function nl2br(s) { return esc(s).replace(/\n/g, '<br>') }
 function initials(name) {
   return (name || '?').trim().split(/\s+/).slice(0,2).map(w => w[0].toUpperCase()).join('');
+}
+function truncate(s, max) {
+  if (!s) return ''; s = String(s);
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+function ctypeLabel(t) {
+  return {
+    'research':       'Research',
+    'edit-suggestion':'Edit suggestion',
+    'note':           'Note',
+    'source':         'Source / reference',
+    'parallel-form':  'Parallel form',
+    'query':          'Query',
+  }[t] || t;
+}
+function fieldRefLabel(r) {
+  return {
+    word: 'word / spelling', gloss: 'English gloss',
+    need: 'need / traditional usage', origin: 'origin & etymology',
+    notes: 'development notes', languages: 'languages',
+  }[r] || '';
 }
 function statusLabel(s) {
   return { proposed: 'Proposed', endorsed: 'Endorsed', 'in-dictionary': 'In Dictionary' }[s] || s;
@@ -810,6 +902,9 @@ const State = {
   showEndorseForm: false,
   showAltForm:     false,
   showCiteForm:    false,
+  showContribForm: false,
+  showSplitForm:   false,
+  showMergeForm:   false,
 };
 
 // ════════════════════════════════════════════════
@@ -823,7 +918,8 @@ const Router = {
     if (v0 === 'words') {
       if (!parts[1])                  return { view: 'word-list' };
       if (parts[1] === 'new')         return { view: 'word-form', id: null };
-      if (parts[2] === 'edit')        return { view: 'word-form', id: parts[1] };
+      if (parts[2] === 'edit')        return { view: 'word-form',    id: parts[1] };
+      if (parts[2] === 'history')     return { view: 'word-history', id: parts[1] };
       return { view: 'word-detail', id: parts[1] };
     }
     if (v0 === 'informants') {
@@ -873,6 +969,16 @@ const SAMPLE = {
         { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form honours the way the old people built new words — by reaching into what we already had.' },
         { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2024-10-15T00:00:00Z', note: '' },
         { name: 'Sam B.',             role: 'Speaker',            type: 'speaker',            date: '2024-11-01T00:00:00Z', note: 'Using this with my kids already. It comes naturally.' }
+      ],
+      contributions: [
+        { id: 'c-s1a', type: 'research', author: 'Researcher, Tamworth', body: 'Neighbouring Wiradjuri uses "yarraman guwarra" (horse-thing) for the same concept, lending further support to the compound approach. See Troy (1993) for documentation.', fieldRef: 'origin', status: 'accepted', createdAt: '2024-09-20T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Incorporated into etymology notes.' }
+      ],
+      history: [
+        { id: 'h-s1a', actor: 'Elder, Lightning Ridge', action: 'Proposal created', diff: null, timestamp: '2024-08-10T00:00:00Z' },
+        { id: 'h-s1b', actor: 'Researcher, Tamworth', action: 'Alternative proposed: "kaar"', diff: null, timestamp: '2024-09-01T00:00:00Z' },
+        { id: 'h-s1c', actor: 'Researcher, Tamworth', action: 'Contribution added (Research) — re: origin', diff: null, timestamp: '2024-09-20T00:00:00Z' },
+        { id: 'h-s1d', actor: 'Elder, Walgett', action: 'Endorsement added by Elder, Walgett', diff: null, timestamp: '2024-10-01T00:00:00Z' },
+        { id: 'h-s1e', actor: 'Language Committee', action: 'Status advanced to: Endorsed', diff: null, timestamp: '2024-11-01T00:00:00Z' }
       ]
     },
     {
@@ -895,6 +1001,15 @@ const SAMPLE = {
       ],
       endorsements: [
         { name: 'Lisa K.', role: 'Speaker', type: 'speaker', date: '2025-02-10T00:00:00Z', note: '"Voice from country" — that meaning feels beautiful and exactly right to me.' }
+      ],
+      contributions: [
+        { id: 'c-s2a', type: 'query', author: 'Community member', body: 'Has this word been tested with Yuwaalaraay-speaking families at Lightning Ridge? The compound feels right for Walgett but I want to make sure it travels.', fieldRef: '', status: 'open', createdAt: '2025-03-01T00:00:00Z' },
+        { id: 'c-s2b', type: 'parallel-form', author: 'Researcher, Tamworth', body: 'Kamilaroi/Gamilaraay equivalent candidate: "ngurambang-dhawu" could also apply given shared roots. Worth noting in the cross-language comparison.', fieldRef: 'word', status: 'open', createdAt: '2025-03-10T00:00:00Z' }
+      ],
+      history: [
+        { id: 'h-s2a', actor: 'Community discussion, Walgett', action: 'Proposal created', diff: null, timestamp: '2025-01-20T00:00:00Z' },
+        { id: 'h-s2b', actor: 'Elder, Walgett', action: 'Alternative proposed: "dhawu-winha"', diff: null, timestamp: '2025-02-01T00:00:00Z' },
+        { id: 'h-s2c', actor: 'Researcher, Tamworth', action: 'Alternative proposed: "foon"', diff: null, timestamp: '2025-02-05T00:00:00Z' }
       ]
     },
     {
@@ -916,6 +1031,16 @@ const SAMPLE = {
         { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already using this word myself — it always made sense.' },
         { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2023-10-01T00:00:00Z', note: '' },
         { name: 'Language Committee', role: 'Cultural Authority', type: 'cultural-authority', date: '2024-01-10T00:00:00Z', note: 'Formally endorsed for inclusion in the main dictionary following review of archival sources.' }
+      ],
+      contributions: [
+        { id: 'c-s3a', type: 'source', author: 'Researcher, Tamworth', body: 'Mathews, R.H. (1903). "Languages of Some Native Tribes of Queensland, New South Wales and Victoria." Journal and Proceedings of the Royal Society of New South Wales, 37, 129–149. Pp. 141–142 document "bulaarr" as lightning.', fieldRef: 'origin', status: 'accepted', createdAt: '2023-07-15T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Added to etymology.' },
+        { id: 'c-s3b', type: 'source', author: 'Researcher, Tamworth', body: 'Ridley, W. (1875). Kamilaroi, and Other Australian Languages. Government Printer, Sydney. Relevant attestation on p. 84.', fieldRef: 'origin', status: 'accepted', createdAt: '2023-07-15T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Added to etymology.' }
+      ],
+      history: [
+        { id: 'h-s3a', actor: 'Language revival group', action: 'Proposal created', diff: null, timestamp: '2023-05-01T00:00:00Z' },
+        { id: 'h-s3b', actor: 'Researcher, Tamworth', action: 'Contribution added (Source / reference) — re: origin', diff: null, timestamp: '2023-07-15T00:00:00Z' },
+        { id: 'h-s3c', actor: 'Elder, Walgett', action: 'Endorsement added by Elder, Walgett', diff: null, timestamp: '2023-09-01T00:00:00Z' },
+        { id: 'h-s3d', actor: 'Language Committee', action: 'Status advanced to: In Dictionary', diff: null, timestamp: '2024-01-10T00:00:00Z' }
       ]
     }
   ]
@@ -1178,7 +1303,8 @@ function viewWordDetail(id) {
   const canAdvance = (w.status === 'proposed' && w.endorsements.length >= 1)
                   || (w.status === 'endorsed' && w.endorsements.filter(e => e.type === 'cultural-authority').length >= 2);
 
-  const nextStatus = { proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
+  const nextStatus   = { proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
+  const otherWords   = DB.getWords().filter(x => x.id !== w.id);
 
   const citeFormHtml = State.showCiteForm ? `
     <div class="inline-form" id="cite-form-wrap">
@@ -1269,6 +1395,131 @@ function viewWordDetail(id) {
       </form>
     </div>` : '';
 
+  const contribFormHtml = State.showContribForm ? `
+    <div class="inline-form" id="contrib-form-wrap">
+      <h4>Add contribution</h4>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.875rem;line-height:1.6">
+        Contribute research findings, a bibliographic source, a suggested edit, a parallel form from
+        another language, a general note, or a query to this record.
+      </p>
+      <form id="contrib-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Type <span class="req">*</span></label>
+            <select name="type" required>
+              <option value="research">Research</option>
+              <option value="source">Source / reference</option>
+              <option value="edit-suggestion">Edit suggestion</option>
+              <option value="parallel-form">Parallel form</option>
+              <option value="note">Note</option>
+              <option value="query">Query</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Regarding field</label>
+            <select name="fieldRef">
+              <option value="">General — no specific field</option>
+              <option value="word">Word / spelling</option>
+              <option value="gloss">English gloss</option>
+              <option value="need">Need / traditional usage</option>
+              <option value="origin">Origin &amp; etymology</option>
+              <option value="notes">Development notes</option>
+              <option value="languages">Languages</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Your name <span class="req">*</span></label>
+            <input type="text" name="author" required placeholder="Name or initials">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:.75rem">
+          <label>Contribution <span class="req">*</span></label>
+          <textarea name="body" required
+            placeholder="Your research findings, suggested edit, source citation, parallel form from another language, question…"
+            style="min-height:90px"></textarea>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-primary btn-sm">Save Contribution</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-contrib">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
+  const splitFormHtml = State.showSplitForm ? `
+    <div class="inline-form" id="split-form-wrap">
+      <h4>Split into a new proposal</h4>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.875rem;line-height:1.6">
+        Creates a new word proposal and copies selected content from this record into it.
+        Both proposals will be linked via their change histories.
+      </p>
+      <form id="split-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>New word / spelling <span class="req">*</span></label>
+            <input type="text" name="word" required value="${esc(w.word)}" placeholder="Word in language">
+          </div>
+          <div class="form-group">
+            <label>New English gloss <span class="req">*</span></label>
+            <input type="text" name="gloss" required value="${esc(w.gloss)}" placeholder="English meaning">
+          </div>
+        </div>
+        <div style="margin:.75rem 0 .5rem;font-size:.82rem;font-weight:600;color:var(--text-muted)">Copy from this record:</div>
+        <div style="display:flex;gap:1rem 2rem;flex-wrap:wrap;font-size:.85rem;margin-bottom:.875rem">
+          <label class="checkbox-label"><input type="checkbox" name="copy_need" checked> Need / usage context</label>
+          <label class="checkbox-label"><input type="checkbox" name="copy_origin" checked> Origin &amp; etymology</label>
+          <label class="checkbox-label"><input type="checkbox" name="copy_notes"> Development notes</label>
+          <label class="checkbox-label"><input type="checkbox" name="copy_informants"> Informants</label>
+          <label class="checkbox-label"><input type="checkbox" name="copy_tags"> TK Labels</label>
+        </div>
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Your name <span class="req">*</span></label>
+            <input type="text" name="splitActor" required placeholder="Recorded in both histories">
+          </div>
+          <div class="form-group">
+            <label>Reason for split</label>
+            <input type="text" name="splitReason" placeholder="Why is this proposal being split?">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-primary btn-sm">Create Split Proposal</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-split">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
+  const mergeFormHtml = State.showMergeForm ? `
+    <div class="inline-form" id="merge-form-wrap">
+      <h4>Merge into another proposal</h4>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.875rem;line-height:1.6">
+        Moves all alternatives, endorsements, citations, and contributions from this proposal into
+        another, then permanently removes this record. Cannot be undone.
+      </p>
+      <form id="merge-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Merge into <span class="req">*</span></label>
+            <select name="targetId" required>
+              <option value="">Select target proposal…</option>
+              ${otherWords.map(x => `<option value="${esc(x.id)}">${esc(x.word)} — ${esc(x.gloss)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Your name <span class="req">*</span></label>
+            <input type="text" name="mergeActor" required placeholder="Recorded in change history">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:.75rem">
+          <label>Reason for merge</label>
+          <textarea name="mergeReason" placeholder="Why are these proposals being merged?" style="min-height:60px"></textarea>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-danger btn-sm">Merge &amp; Remove This Record</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-merge">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
   const altsHtml = w.alternatives.length === 0 && !State.showAltForm
     ? `<p style="font-size:.875rem;color:var(--text-muted)">No alternatives proposed yet.</p>`
     : w.alternatives.map(a => {
@@ -1322,6 +1573,34 @@ function viewWordDetail(id) {
           </div>
         </div>`).join('');
 
+  const contributions = w.contributions || [];
+  const contribsHtml = contributions.length === 0 && !State.showContribForm
+    ? `<p style="font-size:.875rem;color:var(--text-muted)">No contributions yet. Add research, sources, suggested edits, parallel forms, or queries using the button above.</p>`
+    : contributions.map(c => {
+        const frl = fieldRefLabel(c.fieldRef);
+        const cstatus = c.status || 'open';
+        return `
+          <div class="contrib-item">
+            <div class="contrib-header">
+              <span class="badge badge-ctype-${esc(c.type)}">${ctypeLabel(c.type)}</span>
+              <span class="badge badge-cstatus-${esc(cstatus)}">${cstatus.charAt(0).toUpperCase() + cstatus.slice(1)}</span>
+            </div>
+            <div class="contrib-body">${nl2br(c.body)}</div>
+            ${frl ? `<div class="contrib-field-ref">Regarding: ${esc(frl)}</div>` : ''}
+            <div class="contrib-meta">${esc(c.author)} · ${fmtDate(c.createdAt)}</div>
+            ${cstatus === 'open' ? `
+              <div class="contrib-resolve-actions">
+                <button class="btn btn-success btn-sm" data-action="accept-contrib" data-contrib-id="${esc(c.id)}">Accept</button>
+                <button class="btn btn-ghost btn-sm" style="color:var(--danger)"
+                        data-action="reject-contrib" data-contrib-id="${esc(c.id)}">Reject</button>
+              </div>` : ''}
+            ${(c.resolvedBy || c.resolvedNote) ? `<div class="contrib-resolution">
+              ${cstatus === 'accepted' ? '✓ Accepted' : '✗ Rejected'}${c.resolvedBy ? ` by ${esc(c.resolvedBy)}` : ''}
+              ${c.resolvedNote ? ` — ${esc(c.resolvedNote)}` : ''}
+            </div>` : (cstatus !== 'open' ? `<div class="contrib-resolution">${cstatus === 'accepted' ? '✓ Accepted' : '✗ Rejected'}</div>` : '')}
+          </div>`;
+      }).join('');
+
   return `
     <a href="#/words" class="back-link">← All words</a>
 
@@ -1345,19 +1624,33 @@ function viewWordDetail(id) {
       ${!State.showCiteForm
         ? `<button class="btn btn-secondary" data-action="show-cite">+ Add citation</button>`
         : ''}
+      ${!State.showContribForm
+        ? `<button class="btn btn-secondary" data-action="show-contrib">+ Add note / research</button>`
+        : ''}
       ${canAdvance && nextStatus
         ? `<button class="btn btn-primary" data-action="advance-status"
                data-next="${esc(nextStatus)}">
              Advance → ${statusLabel(nextStatus)}
            </button>`
         : ''}
+      <a href="#/words/${esc(w.id)}/history" class="btn btn-secondary"
+         style="margin-left:auto">History (${(w.history||[]).length})</a>
+      ${!State.showSplitForm
+        ? `<button class="btn btn-secondary" data-action="show-split">Split</button>`
+        : ''}
+      ${otherWords.length > 0 && !State.showMergeForm
+        ? `<button class="btn btn-secondary" data-action="show-merge">Merge into…</button>`
+        : ''}
       <button class="btn btn-ghost" data-action="delete-word" data-word-id="${esc(w.id)}"
-              style="color:var(--danger);margin-left:auto">Delete</button>
+              style="color:var(--danger)">Delete</button>
     </div>
 
     ${endorseFormHtml}
     ${altFormHtml}
     ${citeFormHtml}
+    ${contribFormHtml}
+    ${splitFormHtml}
+    ${mergeFormHtml}
 
     <div class="section-card">
       ${hasSpellingVariants ? `<div class="detail-field">
@@ -1436,6 +1729,14 @@ function viewWordDetail(id) {
         <span style="font-size:.78rem;color:var(--text-muted)">Evidence of usage in the community</span>
       </div>
       ${citationsHtml}
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Contributions (${contributions.length})</h3>
+        <span style="font-size:.78rem;color:var(--text-muted)">Research, sources, suggested edits, queries</span>
+      </div>
+      ${contribsHtml}
     </div>`;
 }
 
@@ -1626,6 +1927,13 @@ function viewWordForm(id) {
         </div>
       </div>
 
+      <div style="padding:.75rem 0 0">
+        <div class="form-group" style="max-width:340px">
+          <label>Your name <span style="font-size:.75rem;font-weight:400;color:var(--text-muted)">(recorded in change history)</span></label>
+          <input type="text" name="historyActor" placeholder="Name or initials — optional" autocomplete="off">
+        </div>
+      </div>
+
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">${w ? 'Save Changes' : 'Submit Proposal'}</button>
         <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="btn btn-secondary">Cancel</a>
@@ -1789,6 +2097,50 @@ function viewExport() {
     </p>`;
 }
 
+// ── Word History ───────────────────────────────
+function viewWordHistory(id) {
+  const w = DB.getWord(id);
+  if (!w) return `<a href="#/words" class="back-link">← Back</a><p>Word not found.</p>`;
+  const history = (w.history || []).slice().reverse(); // newest first
+
+  const entriesHtml = history.length === 0
+    ? `<p style="font-size:.875rem;color:var(--text-muted);padding:.5rem 0">No history recorded yet. All changes made from this point forward will appear here.</p>`
+    : `<div class="history-list">${history.map(h => {
+        const diffHtml = h.diff && Object.keys(h.diff).length > 0
+          ? `<div class="history-diff">${
+              Object.entries(h.diff).map(([field, chg]) => `
+                <div class="diff-row">
+                  <div class="diff-label">${esc(field)}</div>
+                  ${chg.from ? `<span class="diff-from">− ${esc(truncate(chg.from, 300))}</span>` : ''}
+                  <span class="diff-to">+ ${esc(truncate(chg.to, 300))}</span>
+                </div>`).join('')
+            }</div>`
+          : '';
+        return `
+          <div class="history-entry">
+            <div class="history-avatar">${initials(h.actor)}</div>
+            <div class="history-body">
+              <div class="history-action">${esc(h.action)}</div>
+              <div class="history-meta">${esc(h.actor)} · ${fmtDate(h.timestamp)}</div>
+              ${diffHtml}
+            </div>
+          </div>`;
+      }).join('')}</div>`;
+
+  return `
+    <a href="#/words/${esc(id)}" class="back-link">← Back to <em>${esc(w.word)}</em></a>
+    <div class="page-header">
+      <div>
+        <h2>Change history</h2>
+        <div style="font-size:.875rem;color:var(--text-muted);margin-top:.15rem;font-style:italic">${esc(w.word)} — ${esc(w.gloss)}</div>
+      </div>
+      <span style="font-size:.82rem;color:var(--text-muted)">${history.length} entr${history.length === 1 ? 'y' : 'ies'}</span>
+    </div>
+    <div class="section-card">
+      ${entriesHtml}
+    </div>`;
+}
+
 // ════════════════════════════════════════════════
 // RENDER
 // ════════════════════════════════════════════════
@@ -1800,6 +2152,9 @@ function render(route) {
   State.showEndorseForm = false;
   State.showAltForm     = false;
   State.showCiteForm    = false;
+  State.showContribForm = false;
+  State.showSplitForm   = false;
+  State.showMergeForm   = false;
 
   const section = Router.section();
   nav.querySelectorAll('.nav-link').forEach(a => {
@@ -1807,9 +2162,10 @@ function render(route) {
   });
 
   switch (route.view) {
-    case 'word-list':      app.innerHTML = viewWordList();           break;
-    case 'word-detail':    app.innerHTML = viewWordDetail(route.id); break;
-    case 'word-form':      app.innerHTML = viewWordForm(route.id);   break;
+    case 'word-list':      app.innerHTML = viewWordList();             break;
+    case 'word-detail':    app.innerHTML = viewWordDetail(route.id);  break;
+    case 'word-history':   app.innerHTML = viewWordHistory(route.id); break;
+    case 'word-form':      app.innerHTML = viewWordForm(route.id);    break;
     case 'informant-list': app.innerHTML = viewInformantList();      break;
     case 'informant-form': app.innerHTML = viewInformantForm(route.id); break;
     case 'export':         app.innerHTML = viewExport();             break;
@@ -1931,12 +2287,29 @@ function attachFormHandlers(route) {
         informantIds:    infIds,
         tags,
       };
+      const actor = (fd.get('historyActor') || '').trim() || 'Anonymous';
       if (route.id) {
-        DB.updateWord(route.id, data);
+        // Compute field-level diff for history
+        const old = DB.getWord(route.id);
+        const diffFields = ['word','gloss','need','origin','notes','proposedBy','status','wordType'];
+        const diff = {};
+        diffFields.forEach(f => {
+          const ov = String(old[f] || ''), nv = String(data[f] || '');
+          if (ov !== nv) diff[f] = { from: ov, to: nv };
+        });
+        const oldLangs = getLanguages(old).sort().join(', ');
+        const newLangs = [...data.languages].sort().join(', ');
+        if (oldLangs !== newLangs) diff['languages'] = { from: oldLangs, to: newLangs };
+        const changedKeys = Object.keys(diff);
+        const actionText = changedKeys.length
+          ? `Edited: ${changedKeys.join(', ')}`
+          : 'Saved (no tracked field changes)';
+        DB.updateWordWithHistory(route.id, data, actor, actionText, changedKeys.length ? diff : null);
         toast('Word updated.');
         Router.go(`/words/${route.id}`);
       } else {
-        const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], citations: [], createdAt: now(), updatedAt: now() });
+        const initEntry = { id: uuid(), actor, action: 'Proposal created', diff: null, timestamp: now() };
+        const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], citations: [], contributions: [], history: [initEntry], createdAt: now(), updatedAt: now() });
         toast('Word proposal submitted.');
         Router.go(`/words/${w.id}`);
       }
@@ -1974,14 +2347,16 @@ function attachFormHandlers(route) {
       const fd = new FormData(endorseForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
-      const endorsements = [...w.endorsements, {
+      const endr = {
         name: fd.get('name').trim(),
         role: (fd.get('role') || '').trim(),
         type: fd.get('type'),
         note: (fd.get('note') || '').trim(),
         date: now(),
-      }];
-      DB.updateWord(route.id, { endorsements });
+      };
+      const endorsements = [...w.endorsements, endr];
+      DB.updateWordWithHistory(route.id, { endorsements }, endr.name,
+        `Endorsement added by ${endr.name}`, null);
       State.showEndorseForm = false;
       toast('Endorsement recorded.');
       reRenderDetail(route.id);
@@ -1996,14 +2371,17 @@ function attachFormHandlers(route) {
       const fd = new FormData(citeForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
-      const citations = [...(w.citations || []), {
+      const cite = {
         id:     uuid(),
         source: fd.get('source').trim(),
         quote:  (fd.get('quote')  || '').trim(),
         usedBy: (fd.get('usedBy') || '').trim(),
         date:   now(),
-      }];
-      DB.updateWord(route.id, { citations });
+      };
+      const citations = [...(w.citations || []), cite];
+      DB.updateWordWithHistory(route.id, { citations },
+        cite.usedBy || 'Contributor',
+        `Citation added: "${truncate(cite.source, 80)}"`, null);
       State.showCiteForm = false;
       toast('Citation recorded.');
       reRenderDetail(route.id);
@@ -2018,18 +2396,117 @@ function attachFormHandlers(route) {
       const fd = new FormData(altForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
-      const alternatives = [...w.alternatives, {
+      const alt = {
         id:          uuid(),
         word:        fd.get('word').trim(),
         notes:       (fd.get('notes') || '').trim(),
         proposedBy:  (fd.get('proposedBy') || '').trim(),
         createdAt:   now(),
         endorsements: [],
-      }];
-      DB.updateWord(route.id, { alternatives });
+      };
+      const alternatives = [...w.alternatives, alt];
+      DB.updateWordWithHistory(route.id, { alternatives },
+        alt.proposedBy || 'Contributor',
+        `Alternative proposed: "${alt.word}"`, null);
       State.showAltForm = false;
       toast('Alternative added.');
       reRenderDetail(route.id);
+    });
+  }
+
+  // Contribution form
+  const contribForm = document.getElementById('contrib-form');
+  if (contribForm) {
+    contribForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(contribForm);
+      const w  = DB.getWord(route.id);
+      if (!w) return;
+      const contrib = {
+        id:        uuid(),
+        type:      fd.get('type'),
+        author:    fd.get('author').trim(),
+        body:      fd.get('body').trim(),
+        fieldRef:  fd.get('fieldRef') || '',
+        status:    'open',
+        createdAt: now(),
+      };
+      const contributions = [...(w.contributions || []), contrib];
+      DB.updateWordWithHistory(route.id, { contributions }, contrib.author,
+        `Contribution added (${ctypeLabel(contrib.type)})${contrib.fieldRef ? ' — re: ' + contrib.fieldRef : ''}`,
+        null);
+      State.showContribForm = false;
+      toast('Contribution saved.');
+      reRenderDetail(route.id);
+    });
+  }
+
+  // Split form
+  const splitForm = document.getElementById('split-form');
+  if (splitForm) {
+    splitForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd  = new FormData(splitForm);
+      const src = DB.getWord(route.id);
+      if (!src) return;
+      const actor  = fd.get('splitActor').trim();
+      const reason = (fd.get('splitReason') || '').trim();
+      const newId  = uuid();
+      const newWord = {
+        id: newId,
+        wordType:        src.wordType || 'new-word',
+        word:            fd.get('word').trim(),
+        language:        src.language,
+        languages:       [...getLanguages(src)],
+        spellingVariants:{ ...(src.spellingVariants || {}) },
+        gloss:           fd.get('gloss').trim(),
+        need:        fd.get('copy_need')       ? (src.need   || '') : '',
+        origin:      fd.get('copy_origin')     ? (src.origin || '') : '',
+        notes:       fd.get('copy_notes')      ? (src.notes  || '') : '',
+        proposedBy:  src.proposedBy || '',
+        status:      'proposed',
+        informantIds:fd.get('copy_informants') ? [...(src.informantIds || [])] : [],
+        tags:        fd.get('copy_tags')       ? [...normalizeTags(src.tags)] : [],
+        alternatives: [], endorsements: [], citations: [], contributions: [],
+        history: [{
+          id: uuid(), actor,
+          action: `Created by splitting from "${src.word}" (id: ${src.id})${reason ? ' — ' + reason : ''}`,
+          diff: null, timestamp: now(),
+        }],
+        createdAt: now(), updatedAt: now(),
+      };
+      DB.addWord(newWord);
+      DB.updateWordWithHistory(route.id, {}, actor,
+        `Split: new proposal "${newWord.word}" created (id: ${newId})${reason ? ' — ' + reason : ''}`, null);
+      State.showSplitForm = false;
+      toast(`New proposal "${newWord.word}" created.`);
+      Router.go(`/words/${newId}`);
+    });
+  }
+
+  // Merge form
+  const mergeForm = document.getElementById('merge-form');
+  if (mergeForm) {
+    mergeForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd  = new FormData(mergeForm);
+      const src = DB.getWord(route.id);
+      if (!src) return;
+      const targetId = fd.get('targetId');
+      const tgt      = DB.getWord(targetId);
+      if (!tgt) { alert('Target word not found.'); return; }
+      const actor  = fd.get('mergeActor').trim();
+      const reason = (fd.get('mergeReason') || '').trim();
+      if (!confirm(`Merge "${src.word}" into "${tgt.word}"?\n\nThis will move all alternatives, endorsements, citations, and contributions, then permanently delete "${src.word}". Cannot be undone.`)) return;
+      DB.updateWordWithHistory(targetId, {
+        alternatives:  [...tgt.alternatives,       ...src.alternatives],
+        endorsements:  [...tgt.endorsements,       ...src.endorsements],
+        citations:     [...(tgt.citations||[]),    ...(src.citations||[])],
+        contributions: [...(tgt.contributions||[]),...(src.contributions||[])],
+      }, actor, `Merged from "${src.word}" (id: ${src.id})${reason ? ' — ' + reason : ''}`, null);
+      DB.deleteWord(route.id);
+      toast(`"${src.word}" merged into "${tgt.word}".`);
+      Router.go(`/words/${targetId}`);
     });
   }
 }
@@ -2065,15 +2542,43 @@ document.getElementById('app').addEventListener('click', e => {
   if (action === 'cancel-alt')     { State.showAltForm = false;     reRenderDetail(route.id); return; }
   if (action === 'show-cite')      { State.showCiteForm = true;     reRenderDetail(route.id); return; }
   if (action === 'cancel-cite')    { State.showCiteForm = false;    reRenderDetail(route.id); return; }
+  if (action === 'show-contrib')   { State.showContribForm = true;  reRenderDetail(route.id); return; }
+  if (action === 'cancel-contrib') { State.showContribForm = false; reRenderDetail(route.id); return; }
+  if (action === 'show-split')     { State.showSplitForm = true;    reRenderDetail(route.id); return; }
+  if (action === 'cancel-split')   { State.showSplitForm = false;   reRenderDetail(route.id); return; }
+  if (action === 'show-merge')     { State.showMergeForm = true;    reRenderDetail(route.id); return; }
+  if (action === 'cancel-merge')   { State.showMergeForm = false;   reRenderDetail(route.id); return; }
 
   // Advance word status
   if (action === 'advance-status') {
-    const next = actionEl.dataset.next;
+    const next  = actionEl.dataset.next;
+    const actor = (prompt('Your name (for change history, optional):') || '').trim() || 'Anonymous';
     if (next && confirm(`Advance this word to "${statusLabel(next)}"?`)) {
-      DB.updateWord(route.id, { status: next });
+      DB.updateWordWithHistory(route.id, { status: next }, actor,
+        `Status advanced to: ${statusLabel(next)}`, null);
       toast(`Status → ${statusLabel(next)}`);
       reRenderDetail(route.id);
     }
+    return;
+  }
+
+  // Accept / reject a contribution
+  if (action === 'accept-contrib' || action === 'reject-contrib') {
+    const cid    = actionEl.dataset.contribId;
+    const status = action === 'accept-contrib' ? 'accepted' : 'rejected';
+    const resolvedBy   = (prompt('Your name:') || '').trim() || 'Anonymous';
+    const resolvedNote = (prompt('Resolution note (optional):') || '').trim();
+    const w = DB.getWord(route.id);
+    if (!w) return;
+    const contributions = (w.contributions || []).map(c => {
+      if (c.id !== cid) return c;
+      return { ...c, status, resolvedBy, resolvedNote, resolvedAt: now() };
+    });
+    const contrib = (w.contributions || []).find(c => c.id === cid);
+    DB.updateWordWithHistory(route.id, { contributions }, resolvedBy,
+      `Contribution ${status}: "${contrib ? truncate(contrib.body, 60) : cid}"`, null);
+    toast(`Contribution ${status}.`);
+    reRenderDetail(route.id);
     return;
   }
 
@@ -2082,13 +2587,16 @@ document.getElementById('app').addEventListener('click', e => {
     const altId = actionEl.dataset.altId;
     const name  = prompt('Your name:');
     if (!name || !name.trim()) return;
+    const nm = name.trim();
     const w = DB.getWord(route.id);
     if (!w) return;
+    const altWord = w.alternatives.find(a => a.id === altId)?.word || '';
     const alternatives = w.alternatives.map(a => {
       if (a.id !== altId) return a;
-      return { ...a, endorsements: [...a.endorsements, { name: name.trim(), date: now() }] };
+      return { ...a, endorsements: [...a.endorsements, { name: nm, date: now() }] };
     });
-    DB.updateWord(route.id, { alternatives });
+    DB.updateWordWithHistory(route.id, { alternatives }, nm,
+      `Alternative "${altWord}" endorsed by ${nm}`, null);
     toast('Alternative endorsed.');
     reRenderDetail(route.id);
     return;

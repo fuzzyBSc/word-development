@@ -26,6 +26,8 @@ Update `spec.md` to reflect any changes to:
 - Storage keys
 - Export/import format
 
+Update the sample data to reflect any substantial new or previously missing capabilities
+
 If the change is minor (copy, colour), a one-line note in the changelog
 section of `spec.md` is sufficient. If it changes structure or behaviour,
 update the relevant section(s) fully.
@@ -35,6 +37,7 @@ update the relevant section(s) fully.
 1. Read `spec.md` and `index.html` before making changes
 2. Make changes to `index.html`
 3. Update `spec.md` to match
+4. Update the sample data
 
 ---
 

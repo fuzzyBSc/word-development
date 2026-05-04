@@ -1,6 +1,6 @@
 # Word Development Database — Specification
 
-**Version:** 1.2
+**Version:** 1.3
 **Last updated:** 2026-05-04
 **Application file:** `index.html`
 **Terms of reference:** `terms-of-reference.md`
@@ -66,7 +66,7 @@ described in the broader repository proposal in the ToR).
 
 | Key | Content |
 |---|---|
-| `wdd_words_v1` | JSON array of Word objects |
+| `wdd_words_v1` | JSON array of Word objects (includes embedded `contributions[]` and `history[]`) |
 | `wdd_informants_v1` | JSON array of Informant objects |
 
 Keys include a version suffix (`_v1`) to allow future format migrations.
@@ -111,6 +111,8 @@ variants when the spelling differs between languages.
 | `alternatives` | Alternative[] | yes | Starts empty; grows as alternatives are proposed |
 | `endorsements` | Endorsement[] | yes | Starts empty; grows as people endorse |
 | `citations` | Citation[] | yes | Starts empty; grows as usage evidence is recorded |
+| `contributions` | Contribution[] | yes | Starts empty; grows as contributors add research/notes/suggestions |
+| `history` | HistoryEntry[] | yes | Append-only audit log; first entry created when word is proposed |
 | `createdAt` | ISO string | yes | Set on creation, never changed |
 | `updatedAt` | ISO string | yes | Updated on every write |
 
@@ -164,7 +166,41 @@ Evidence of actual usage of a word in the community. Stored inline in `Word.cita
 | `usedBy` | string | no | Person or group who used the word |
 | `date` | ISO string | yes | When the citation was recorded |
 
-### 3.5 Informant
+### 3.5 Contribution
+
+A community or researcher contribution to a word record — research findings, bibliographic sources,
+suggested edits, parallel forms from other languages, general notes, or queries. Stored inline in
+`Word.contributions`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (UUID) | yes | Generated on creation |
+| `type` | enum | yes | `'research'` \| `'edit-suggestion'` \| `'note'` \| `'source'` \| `'parallel-form'` \| `'query'` |
+| `author` | string | yes | Name or initials of contributor |
+| `body` | string | yes | The contribution text |
+| `fieldRef` | string | no | Which word field this relates to: `''` (general) \| `'word'` \| `'gloss'` \| `'need'` \| `'origin'` \| `'notes'` \| `'languages'` |
+| `status` | enum | yes | `'open'` \| `'accepted'` \| `'rejected'` |
+| `createdAt` | ISO string | yes | |
+| `resolvedAt` | ISO string | no | Set when accepted or rejected |
+| `resolvedBy` | string | no | Name of person who resolved |
+| `resolvedNote` | string | no | Optional note on resolution |
+
+### 3.6 HistoryEntry
+
+An append-only audit log entry for a word record. Never edited or deleted. Stored inline in
+`Word.history`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (UUID) | yes | Generated on creation |
+| `actor` | string | yes | Name or identifier of person who made the change |
+| `action` | string | yes | Human-readable description: e.g. "Edited: origin, notes", "Endorsement added by X", "Status advanced to: Endorsed" |
+| `diff` | object \| null | no | Map of `{ fieldName: { from: string, to: string } }` for edit operations. Null for non-edit actions. |
+| `timestamp` | ISO string | yes | When the change occurred |
+
+**DB helper:** `DB.updateWordWithHistory(id, patch, actor, actionText, diff)` — atomically applies `patch` to the word and appends a new `HistoryEntry` in one `localStorage` write.
+
+### 3.7 Informant
 
 A person whose knowledge informs word records. Stored separately from words.
 
@@ -333,7 +369,36 @@ Both types use the same status workflow and support endorsements, citations, and
 - There is no mechanism to "promote" an alternative to become the primary word
   in the MVP
 
-### 5.7 Informant references
+### 5.7 Contributions
+
+- Anyone can add a contribution (no authentication in MVP)
+- Type values: `research`, `edit-suggestion`, `note`, `source`, `parallel-form`, `query`
+- `fieldRef` is optional; links the contribution to a specific word field for display purposes
+- Initial status is `open`
+- Any user can accept or reject an open contribution; acceptance/rejection requires a name and
+  optionally a resolution note, which are stored in `resolvedBy` / `resolvedNote`
+- Accepting or rejecting also appends a `HistoryEntry`
+- No automatic effect on the word record when a contribution is accepted — the editor must
+  manually apply any suggested changes via the Edit form
+
+### 5.8 Split
+
+- Creates a new `Word` at `status: 'proposed'` with optionally copied fields
+- Always copies: word type, primary language selection, spelling variants, proposedBy
+- Optional copy: need, origin, notes, informants, TK labels
+- Appends a `HistoryEntry` to both the new word and the source word linking them
+- Does not copy alternatives, endorsements, citations, or contributions
+
+### 5.9 Merge
+
+- Appends `alternatives`, `endorsements`, `citations`, and `contributions` from the source word
+  into the target word (arrays are concatenated, not deduplicated)
+- Appends a `HistoryEntry` to the target recording the merge source
+- Permanently deletes the source word record
+- Does not merge core text fields (word, gloss, need, origin, notes) — those must be reconciled
+  manually on the target via the Edit form
+
+### 5.10 Informant references
 
 - Words store an array of informant IDs
 - If an informant is deleted, their ID remains in `Word.informantIds` but will
@@ -352,6 +417,7 @@ Hash-based. All routes begin with `#/`.
 | `#/words/new` | Word form (create) |
 | `#/words/:id` | Word detail |
 | `#/words/:id/edit` | Word form (edit) |
+| `#/words/:id/history` | Word change history |
 | `#/informants` | Informant list |
 | `#/informants/new` | Informant form (create) |
 | `#/informants/:id/edit` | Informant form (edit) |
@@ -388,7 +454,12 @@ Hash-based. All routes begin with `#/`.
   - Edit (link to edit form)
   - Endorse word (toggles inline endorse form)
   - Propose alternative (toggles inline alternative form)
-  - Advance → [next status] (conditional, see §5.2)
+  - Add citation (toggles inline citation form)
+  - Add note / research (toggles inline contribution form)
+  - Advance → [next status] (conditional, see §5.2) — prompts for actor name before confirming
+  - History (N) (link to `#/words/:id/history`)
+  - Split (toggles inline split form)
+  - Merge into… (toggles inline merge form; hidden when no other words exist)
   - Delete (with confirmation)
 - Detail sections: Need (relabelled "Traditional usage & context" for `traditional` words),
   Origin & Etymology, Development Notes, Informants, TK Labels
@@ -409,7 +480,32 @@ note. Shown/hidden by `State.showEndorseForm`. Submit saves to
 Shown/hidden by `State.showCiteForm`. Submit saves to `Word.citations`
 and re-renders.
 
-### 7.3 Word form (`#/words/new`, `#/words/:id/edit`)
+**Inline contribution form** — fields: type (select), fieldRef (select), author (required), body
+(required). Shown/hidden by `State.showContribForm`. Saves to `Word.contributions` and logs a
+`HistoryEntry`. Each contribution card shows Accept / Reject buttons (for `status: 'open'`
+contributions) which prompt for resolver name and note, then update `Contribution.status`.
+
+**Inline split form** — fields: new word spelling (required, pre-filled), new gloss (required,
+pre-filled), checkboxes to copy need/origin/notes/informants/tags, author name (required), reason.
+Shown/hidden by `State.showSplitForm`. Creates a new `Word` record at `status: 'proposed'` with a
+`HistoryEntry` linking to the source; adds a `HistoryEntry` to the source linking to the new record.
+Navigates to the new record.
+
+**Inline merge form** — fields: target word (select of all other words), actor name (required),
+reason. Shown/hidden by `State.showMergeForm`. Appends source word's `alternatives`, `endorsements`,
+`citations`, and `contributions` to the target; logs a `HistoryEntry` on the target; deletes the
+source word. Navigates to the target.
+
+### 7.3 Word history (`#/words/:id/history`)
+
+- Back link to word detail
+- Page header showing word and gloss
+- Reverse-chronological list of `HistoryEntry` objects
+- Each entry: actor avatar (initials), actor name, action text, timestamp
+- If `diff` present: expandable inline diff block showing per-field old (red) → new (green) values,
+  truncated to 300 characters per side
+
+### 7.4 Word form (`#/words/new`, `#/words/:id/edit`)
 
 Sections:
 1. **Core Word Information**:
@@ -435,20 +531,25 @@ On submit: validates at least one language is selected; builds `languages` array
 `spellingVariants` map; sets `language` to `languages[0]` for backward compat.
 Creates or updates the Word record, navigates to detail view with a toast confirmation.
 
-### 7.4 Informant list (`#/informants`)
+The form includes a **Your name** field (optional, not required) below the last section.
+If provided, the name is recorded in the `HistoryEntry` generated for this save.
+On create, the initial `HistoryEntry` is `{ action: 'Proposal created' }`.
+On edit, the action is `Edited: <comma-separated changed field names>` with a `diff` object.
+
+### 7.5 Informant list (`#/informants`)
 
 - Header: title + "Add Informant" button
 - Cards showing: name (with avatar initials), community, role, notes
   (truncated), count of words they are referenced in, Edit / Delete buttons
 - Empty state with prompt to add first informant
 
-### 7.5 Informant form (`#/informants/new`, `#/informants/:id/edit`)
+### 7.6 Informant form (`#/informants/new`, `#/informants/:id/edit`)
 
 Fields: name (required), community, role, notes. Note in the hints explains
 that this stores contextual information only — actual recordings are managed
 separately with appropriate access controls.
 
-### 7.6 Export & Import (`#/export`)
+### 7.7 Export & Import (`#/export`)
 
 - Stats bar: total words, counts by status, informant count, approximate
   storage size in KB
@@ -532,4 +633,5 @@ from English prose.
 | 2026-05-04 | 1.0 | Initial specification. SPA built from terms of reference. |
 | 2026-05-04 | 1.1 | Multi-language word proposals: `Word.languages` array, `Word.spellingVariants` map, `getLanguages()` / `getSpelling()` helpers. Language select → checkbox group with optional per-language spelling overrides. All display updated to show multiple language badges. |
 | 2026-05-04 | 1.2 | **Citations**: new `Word.citations[]` array (`Citation` model: id, source, quote, usedBy, date). Inline citation form on word detail. Citations section card. Citation count badge on word cards. **Traditional words**: new `Word.wordType` field (`'new-word'` \| `'traditional'`). Word form gains a Word type radio selector; Need field and Proposed-by label adapt accordingly. Detail view shows "Traditional word" badge and "Recorded by" label. Word list gains type filter tabs (All types / New words / Traditional). |
+| 2026-05-04 | 1.3 | **Collaborative contributions**: new `Word.contributions[]` array (`Contribution` model: id, type, author, body, fieldRef, status, createdAt, resolvedAt, resolvedBy, resolvedNote). Inline contribution form on word detail; Accept / Reject actions per contribution. **Change history**: new `Word.history[]` append-only audit log (`HistoryEntry` model: id, actor, action, diff, timestamp). `DB.updateWordWithHistory()` helper. History view at `#/words/:id/history` (reverse-chronological, with per-field diff display). All word-modifying actions (edit, endorse, cite, alternative, advance status, accept/reject contribution) now log a `HistoryEntry`. Word form gains optional "Your name" field for attribution. **Split**: inline split form creates a new proposal from the current one, linking both via history. **Merge**: inline merge form merges arrays from source into target word, then deletes source. `State` gains `showContribForm`, `showSplitForm`, `showMergeForm`. Helper functions added: `truncate()`, `ctypeLabel()`, `fieldRefLabel()`. |
 | 2026-05-04 | 1.2 | TK Labels overhaul. `Word.tags` changed from `string[]` to `TKTag[]` (`{ label, context? }`). `normalizeTags()` added for backward compat. Full 20-label catalogue from Local Contexts with official icons, codes, category grouping (Provenance / Protocol / Permission), and usage-guidance tooltips. Labels requiring additional context (TK Clan, TK Family, TK Multiple Communities, TK Seasonal, TK Culturally Sensitive) reveal a context text input when selected. Detail view shows icon chips with hover tooltips. Word list cards show mini label icons. `tkLabelFormItem()` helper added. Sample data updated to use new tag format; `ngurambang-dhawu` now carries TK Clan with community context to demonstrate the feature. |
