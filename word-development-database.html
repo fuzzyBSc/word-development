@@ -24,10 +24,16 @@
 
       --status-proposed-fg: #a05c00;
       --status-proposed-bg: #fdf3e0;
+      --status-triage-fg: #6d4c1d;
+      --status-triage-bg: #f7ead7;
       --status-endorsed-fg: #1e6b2e;
       --status-endorsed-bg: #e8f5eb;
       --status-dictionary-fg: #1a4a8a;
       --status-dictionary-bg: #e8eef8;
+      --status-obsolete-fg: #6a1b6d;
+      --status-obsolete-bg: #f3e5f5;
+      --status-recycle-fg: #7a4f16;
+      --status-recycle-bg: #f4ede1;
 
       --radius: 8px;
       --radius-sm: 5px;
@@ -127,9 +133,12 @@
       letter-spacing: 0.03em;
       text-transform: uppercase;
     }
+    .badge-triage      { background: var(--status-triage-bg); color: var(--status-triage-fg) }
     .badge-proposed    { background: var(--status-proposed-bg);    color: var(--status-proposed-fg) }
     .badge-endorsed    { background: var(--status-endorsed-bg);    color: var(--status-endorsed-fg) }
     .badge-in-dictionary { background: var(--status-dictionary-bg); color: var(--status-dictionary-fg) }
+    .badge-obsolete    { background: var(--status-obsolete-bg); color: var(--status-obsolete-fg) }
+    .badge-recycle-bin { background: var(--status-recycle-bg); color: var(--status-recycle-fg) }
     .badge-gamilaraay  { background: #fdf0e8; color: #7b3f00 }
     .badge-yuwaalaraay { background: #eaf3e9; color: #2d5a27 }
     .badge-yuwaaliyaay { background: #f3eaf9; color: #5a2d7a }
@@ -139,6 +148,7 @@
     .badge-traditional  { background: #f0e6d8; color: #5c3010 }
     .badge-need-open       { background: #fdf3e0; color: #a05c00 }
     .badge-need-addressed  { background: #e8f5eb; color: #1e6b2e }
+    .badge-need-recycle-bin { background: #f4ede1; color: #7a4f16 }
 
     /* ── Cards ── */
     .card {
@@ -166,6 +176,32 @@
       flex-wrap: wrap;
       align-items: center;
     }
+    .viewer-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+      box-shadow: var(--shadow);
+    }
+    .viewer-panel h3 { font-size: 1rem; margin-bottom: 0.3rem }
+    .viewer-panel p { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.85rem }
+    .viewer-row { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: flex-start }
+    .viewer-col { flex: 1; min-width: 230px }
+    .viewer-tag-prefs { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.55rem }
+    .viewer-pref {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: white;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .viewer-pref input { margin: 0 }
+    .viewer-meta { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.45rem }
     .filter-tabs { display: flex; gap: 0.25rem; flex-wrap: wrap }
     .filter-tab {
       padding: 0.28rem 0.75rem;
@@ -739,7 +775,7 @@
   <nav class="site-nav" id="site-nav">
     <a href="#/words"      class="nav-link" data-nav="words">Words</a>
     <a href="#/needs"      class="nav-link" data-nav="needs">Needs</a>
-    <a href="#/informants" class="nav-link" data-nav="informants">Informants</a>
+    <a href="#/informants" class="nav-link" data-nav="informants">Profiles</a>
     <a href="#/export"     class="nav-link" data-nav="export">Export &amp; Import</a>
   </nav>
 </header>
@@ -755,6 +791,7 @@
 const DB = {
   WORDS_KEY: 'wdd_words_v1',
   INF_KEY:   'wdd_informants_v1',
+  VIEWER_KEY:'wdd_viewer_v1',
 
   _get(key)       { try { return JSON.parse(localStorage.getItem(key) || '[]') } catch { return [] } },
   _set(key, val)  { localStorage.setItem(key, JSON.stringify(val)) },
@@ -789,13 +826,17 @@ const DB = {
   },
   deleteInformant(id)  { this.saveInformants(this.getInformants().filter(i => i.id !== id)) },
 
+  getViewerSettings()  { return localStorage.getItem(this.VIEWER_KEY) ? JSON.parse(localStorage.getItem(this.VIEWER_KEY)) : {} },
+  saveViewerSettings(settings) { localStorage.setItem(this.VIEWER_KEY, JSON.stringify(settings || {})) },
+
   // Write a change and append a HistoryEntry in one atomic call
-  updateWordWithHistory(id, patch, actor, actionText, diff) {
+  updateWordWithHistory(id, patch, actorRef, actionText, diff) {
     const words = this.getWords();
     const i = words.findIndex(w => w.id === id);
     if (i === -1) return null;
+    const actor = normalizeActorRef(actorRef);
     const entry = {
-      id: uuid(), actor: actor || 'Anonymous',
+      id: uuid(), actor: actor.label, actorId: actor.id,
       action: actionText, diff: diff || null, timestamp: now(),
     };
     const history = [...(words[i].history || []), entry];
@@ -878,7 +919,14 @@ function fieldRefLabel(r) {
   }[r] || '';
 }
 function statusLabel(s) {
-  return { proposed: 'Proposed', endorsed: 'Endorsed', 'in-dictionary': 'In Dictionary' }[s] || s;
+  return {
+    triage: 'Triage',
+    proposed: 'Proposed',
+    endorsed: 'Endorsed',
+    'in-dictionary': 'In Dictionary',
+    obsolete: 'Obsolete',
+    'recycle-bin': 'Recycle Bin',
+  }[s] || s;
 }
 function langLabel(l) {
   return { gamilaraay: 'Gamilaraay', yuwaalaraay: 'Yuwaalaraay', yuwaaliyaay: 'Yuwaaliyaay' }[l] || l;
@@ -895,6 +943,147 @@ function normalizeTags(tags) {
   return tags
     .map(t => typeof t === 'string' ? { label: t } : (t && t.label ? t : null))
     .filter(Boolean);
+}
+function stripTk(name) {
+  return String(name || '').replace(/^TK\s+/, '');
+}
+function displayTagName(name) {
+  return stripTk(name);
+}
+function normalizeActorRef(actorRef) {
+  if (actorRef && typeof actorRef === 'object') {
+    return {
+      id: actorRef.id || null,
+      label: actorRef.label || actorRef.name || actorRef.publicName || 'Anonymous',
+    };
+  }
+  return { id: null, label: actorRef || 'Anonymous' };
+}
+function currentViewerSettings() {
+  return DB.getViewerSettings() || {};
+}
+function getCurrentProfile() {
+  const profiles = DB.getInformants();
+  if (profiles.length === 0) return null;
+  const settings = currentViewerSettings();
+  const found = profiles.find(p => p.id === settings.currentProfileId);
+  return found || profiles[0];
+}
+function publicProfileName(profile) {
+  if (!profile) return 'Anonymous';
+  return profile.publicName || profile.name || `Profile ${profile.id?.slice(0, 6) || ''}`;
+}
+function isAuthorityProfile(profile) {
+  return !!profile?.isAuthority;
+}
+function resolveActorLabel(entry) {
+  if (entry?.actorId) {
+    const p = DB.getInformant(entry.actorId);
+    if (p) return publicProfileName(p);
+  }
+  return entry?.actor || 'Anonymous';
+}
+function managedVerificationLabel(status) {
+  if (status === 'obsolete' || status === 'recycle-bin') return null;
+  if (status === 'endorsed' || status === 'in-dictionary') return 'TK Verified';
+  return 'TK Non-Verified';
+}
+function applyManagedVerificationTag(status, tags) {
+  const clean = normalizeTags(tags).filter(t => !['TK Verified', 'TK Non-Verified'].includes(t.label));
+  const managed = managedVerificationLabel(status);
+  return managed ? [...clean, { label: managed }] : clean;
+}
+function visibleTagsForWord(word) {
+  if (!word || word.status === 'obsolete') return [];
+  return normalizeTags(applyManagedVerificationTag(word.status, word.tags));
+}
+const PROTOCOL_VISIBILITY_TAGS = [
+  'TK Seasonal',
+  'TK Women General',
+  'TK Women Restricted',
+  'TK Men General',
+  'TK Men Restricted',
+  'TK Culturally Sensitive',
+  'TK Secret/Sacred',
+];
+const HIDDEN_BY_DEFAULT_PROTOCOL_TAGS = [
+  'TK Women General',
+  'TK Women Restricted',
+  'TK Men General',
+  'TK Men Restricted',
+  'TK Culturally Sensitive',
+  'TK Secret/Sacred',
+];
+function getProfileProtocolPrefs(profile) {
+  const prefs = new Set(profile?.protocolTagPrefs || []);
+  prefs.add('TK Seasonal');
+  return [...prefs];
+}
+function wordVisibleToProfile(word, profile) {
+  if (!word) return false;
+  if (isAuthorityProfile(profile)) return true;
+  const required = visibleTagsForWord(word)
+    .map(t => t.label)
+    .filter(label => PROTOCOL_VISIBILITY_TAGS.includes(label));
+  const prefs = new Set(getProfileProtocolPrefs(profile));
+  return required.every(label => prefs.has(label));
+}
+function visibleWordsForProfile(words, profile) {
+  return (words || []).filter(w => wordVisibleToProfile(w, profile));
+}
+function sixMonthsMs() {
+  return 183 * 24 * 60 * 60 * 1000;
+}
+function isOlderThanSixMonths(iso) {
+  if (!iso) return false;
+  return (Date.now() - new Date(iso).getTime()) > sixMonthsMs();
+}
+function touchWorkflowStatus(word, status) {
+  return {
+    ...word,
+    status,
+    statusChangedAt: now(),
+    tags: applyManagedVerificationTag(status, word.tags),
+  };
+}
+function autoArchiveStaleRecords() {
+  const words = DB.getWords();
+  let wordChanged = false;
+  const nextWords = words.map(w => {
+    const status = w.status || 'triage';
+    const refDate = w.statusChangedAt || w.updatedAt || w.createdAt;
+    if (['triage', 'proposed', 'endorsed'].includes(status) && isOlderThanSixMonths(refDate)) {
+      wordChanged = true;
+      const actor = { id: null, label: 'System' };
+      return {
+        ...touchWorkflowStatus(w, 'recycle-bin'),
+        history: [...(w.history || []), {
+          id: uuid(),
+          actor: actor.label,
+          actorId: actor.id,
+          action: 'Automatically moved to Recycle Bin after 6 months without workflow advancement',
+          diff: null,
+          timestamp: now(),
+        }],
+        updatedAt: now(),
+      };
+    }
+    return { ...w, tags: applyManagedVerificationTag(status, w.tags) };
+  });
+  if (wordChanged || nextWords.some((w, idx) => JSON.stringify(w.tags) !== JSON.stringify(words[idx].tags))) DB.saveWords(nextWords);
+
+  const proposalsByNeed = new Set(nextWords.map(w => w.needId).filter(Boolean));
+  const needs = DB.getNeeds();
+  let needChanged = false;
+  const nextNeeds = needs.map(n => {
+    const status = n.status || 'open';
+    if (status === 'open' && !proposalsByNeed.has(n.id) && isOlderThanSixMonths(n.createdAt)) {
+      needChanged = true;
+      return { ...n, status: 'recycle-bin', updatedAt: now() };
+    }
+    return n;
+  });
+  if (needChanged) DB.saveNeeds(nextNeeds);
 }
 function getLanguages(w) {
   if (!w) return [];
@@ -976,104 +1165,182 @@ const Router = {
 // ════════════════════════════════════════════════
 const SAMPLE = {
   informants: [
-    { id: 'inf-s1', name: 'Elder, Walgett',           community: 'Walgett',             role: 'Elder, Language Authority',   notes: 'Recorded extensively from the 1960s–80s. Deep knowledge of traditional usage patterns and ceremonial language.', createdAt: '2022-03-15T00:00:00Z' },
-    { id: 'inf-s2', name: 'Elder, Lightning Ridge',   community: 'Lightning Ridge',     role: 'Language Teacher, Elder',     notes: 'Active in language revival programs since the 1990s. Strong knowledge of women\'s language traditions and everyday speech.', createdAt: '2022-06-01T00:00:00Z' },
-    { id: 'inf-s3', name: 'Researcher, Tamworth',     community: 'Tamworth (diaspora)', role: 'Language Learner, Researcher', notes: 'Doctoral research on Gamilaraay phonological patterns. Contributes analysis of neighbouring language word-formation strategies.', createdAt: '2023-09-01T00:00:00Z' }
+    { id: 'inf-s1', name: 'Authority A', publicName: 'Authority A', community: 'Walgett', role: 'Cultural Authority', notes: 'Authority profile for review and endorsement decisions.', canLogIn: true, accountStatus: 'active', isAuthority: true, protocolTagPrefs: ['TK Seasonal'], identityNotes: 'Demo-only profile. No real personal data.', createdAt: '2022-03-15T00:00:00Z' },
+    { id: 'inf-s2', name: 'Teacher B', publicName: 'Teacher B', community: 'Lightning Ridge', role: 'Teacher and contributor', notes: 'General contributor profile with women-related access selected for demo purposes.', canLogIn: true, accountStatus: 'active', isAuthority: false, protocolTagPrefs: ['TK Seasonal', 'TK Women General'], identityNotes: 'Demo-only profile. No real personal data.', createdAt: '2022-06-01T00:00:00Z' },
+    { id: 'inf-s3', name: 'Learner C', publicName: 'Learner C', community: 'Tamworth', role: 'Learner and researcher', notes: 'General contributor profile with default seasonal access only.', canLogIn: true, accountStatus: 'active', isAuthority: false, protocolTagPrefs: ['TK Seasonal'], identityNotes: 'Demo-only profile. No real personal data.', createdAt: '2023-09-01T00:00:00Z' },
+    { id: 'inf-s4', name: 'Archive Source D', publicName: 'Archive Source D', community: 'Narrabri', role: 'Informant only', notes: 'Unified profile example for an informant who cannot log in.', canLogIn: false, accountStatus: 'informant-only', isAuthority: false, protocolTagPrefs: ['TK Seasonal'], identityNotes: 'Demo-only profile. No real personal data.', createdAt: '2021-08-12T00:00:00Z' }
   ],
   words: [
     {
       id: 'word-s1',
       word: 'yarraman-gali',
       language: 'gamilaraay',
+      languages: ['gamilaraay'],
       gloss: 'car, motor vehicle',
-      need: 'Extremely common in everyday speech — children need this word constantly. Currently the community defaults to English which creates register confusion and weakens immersion.',
+      need: 'Extremely common in everyday speech. Children need this word constantly, and the community currently defaults to English.',
       origin: 'Derived from yarraman (horse) + gali (going/travelling). The horse was the traditional means of long-distance travel; this compound extends that concept to modern vehicles. This pattern mirrors how several neighbouring languages handled similar coinages for introduced transport.',
       notes: 'Discussed at the 2024 Walgett gathering. Some speakers favour a direct phonological borrowing (see alternatives). The committee noted that the compound form has been warmly received by children in the language nest program.',
       informantIds: ['inf-s1', 'inf-s2'],
-      tags: [{ label: 'TK Attribution' }],
+      tags: [{ label: 'TK Attribution' }, { label: 'TK Seasonal', context: 'Shared openly during winter learning camp' }],
       status: 'endorsed',
-      proposedBy: 'Elder, Lightning Ridge',
+      statusChangedAt: '2026-01-15T00:00:00Z',
+      proposedBy: 'Teacher B',
+      proposedById: 'inf-s2',
+      needId: 'need-s1',
       createdAt: '2024-08-10T00:00:00Z',
-      updatedAt: '2024-11-01T00:00:00Z',
+      updatedAt: '2026-01-15T00:00:00Z',
       alternatives: [
-        { id: 'alt-s1a', word: 'kaar', notes: 'Direct phonological adaptation of English "car". Simple, immediately understood by all speakers, consistent with borrowing strategies in related languages.', proposedBy: 'Researcher, Tamworth', createdAt: '2024-09-01T00:00:00Z', endorsements: [{ name: 'Mary T.', date: '2024-09-15T00:00:00Z' }] }
+        { id: 'alt-s1a', word: 'kaar', notes: 'Direct phonological adaptation of English "car". Simple and immediately understood.', proposedBy: 'Learner C', proposedById: 'inf-s3', createdAt: '2024-09-01T00:00:00Z', endorsements: [{ name: 'Teacher B', profileId: 'inf-s2', date: '2024-09-15T00:00:00Z' }] }
       ],
       endorsements: [
-        { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form honours the way the old people built new words — by reaching into what we already had.' },
-        { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2024-10-15T00:00:00Z', note: '' },
-        { name: 'Sam B.',             role: 'Speaker',            type: 'speaker',            date: '2024-11-01T00:00:00Z', note: 'Using this with my kids already. It comes naturally.' }
+        { name: 'Authority A', profileId: 'inf-s1', role: 'Cultural Authority', type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form keeps continuity with older patterns for naming transport.' },
+        { name: 'Teacher B', profileId: 'inf-s2', role: 'Teacher and contributor', type: 'speaker', date: '2024-11-01T00:00:00Z', note: 'Already working well in classroom use.' }
       ],
       contributions: [
-        { id: 'c-s1a', type: 'research', author: 'Researcher, Tamworth', body: 'Neighbouring Wiradjuri uses "yarraman guwarra" (horse-thing) for the same concept, lending further support to the compound approach. See Troy (1993) for documentation.', fieldRef: 'origin', status: 'accepted', createdAt: '2024-09-20T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Incorporated into etymology notes.' }
+        { id: 'c-s1a', type: 'research', author: 'Learner C', authorId: 'inf-s3', body: 'Neighbouring language compound patterns support the transport-based compound approach.', fieldRef: 'origin', status: 'accepted', createdAt: '2024-09-20T00:00:00Z', resolvedBy: 'Authority A', resolvedById: 'inf-s1', resolvedNote: 'Incorporated into etymology notes.' }
       ],
       history: [
-        { id: 'h-s1a', actor: 'Elder, Lightning Ridge', action: 'Proposal created', diff: null, timestamp: '2024-08-10T00:00:00Z' },
-        { id: 'h-s1b', actor: 'Researcher, Tamworth', action: 'Alternative proposed: "kaar"', diff: null, timestamp: '2024-09-01T00:00:00Z' },
-        { id: 'h-s1c', actor: 'Researcher, Tamworth', action: 'Contribution added (Research) — re: origin', diff: null, timestamp: '2024-09-20T00:00:00Z' },
-        { id: 'h-s1d', actor: 'Elder, Walgett', action: 'Endorsement added by Elder, Walgett', diff: null, timestamp: '2024-10-01T00:00:00Z' },
-        { id: 'h-s1e', actor: 'Language Committee', action: 'Status advanced to: Endorsed', diff: null, timestamp: '2024-11-01T00:00:00Z' }
+        { id: 'h-s1a', actor: 'Teacher B', actorId: 'inf-s2', action: 'Proposal created', diff: null, timestamp: '2024-08-10T00:00:00Z' },
+        { id: 'h-s1b', actor: 'Learner C', actorId: 'inf-s3', action: 'Alternative proposed: "kaar"', diff: null, timestamp: '2024-09-01T00:00:00Z' },
+        { id: 'h-s1c', actor: 'Learner C', actorId: 'inf-s3', action: 'Contribution added (Research) — re: origin', diff: null, timestamp: '2024-09-20T00:00:00Z' },
+        { id: 'h-s1d', actor: 'Authority A', actorId: 'inf-s1', action: 'Endorsement added by Authority A', diff: null, timestamp: '2024-10-01T00:00:00Z' },
+        { id: 'h-s1e', actor: 'Authority A', actorId: 'inf-s1', action: 'Status advanced to: Endorsed', diff: null, timestamp: '2024-11-01T00:00:00Z' }
       ]
     },
     {
       id: 'word-s2',
       word: 'ngurambang-dhawu',
       language: 'yuwaalaraay',
+      languages: ['yuwaalaraay', 'yuwaaliyaay'],
       gloss: 'mobile phone, telephone',
       need: 'Children and adults reach for this word dozens of times a day. Without a language word, English intrudes into the most everyday conversations and weakens immersion programs.',
       origin: 'ngurambang (country/home/place) + dhawu (word/voice/speech). Literally "voice from country" or "voice across country" — grounding communication technology in the deep meaning of ngurambang and the idea of carrying someone\'s voice across distance to home.',
-      notes: 'Raised at the 2025 Walgett workshop. Several alternatives are under consideration (see below). Needs broader community consultation before endorsement, particularly consultation with Yuwaalaraay-speaking families.',
+      notes: 'Raised at the 2025 workshop. It remains in triage so authorities can review labels before wider circulation.',
       informantIds: ['inf-s2'],
-      tags: [{ label: 'TK Clan', context: 'Yuwaalaraay and Yuwaaliyaay peoples, Walgett region' }],
-      status: 'proposed',
-      proposedBy: 'Community discussion, Walgett workshop January 2025',
+      tags: [{ label: 'TK Clan', context: 'Yuwaalaraay and Yuwaaliyaay peoples, Walgett region' }, { label: 'TK Women General' }],
+      status: 'triage',
+      statusChangedAt: '2026-02-20T00:00:00Z',
+      proposedBy: 'Teacher B',
+      proposedById: 'inf-s2',
       createdAt: '2025-01-20T00:00:00Z',
-      updatedAt: '2025-01-20T00:00:00Z',
+      updatedAt: '2026-02-20T00:00:00Z',
       alternatives: [
-        { id: 'alt-s2a', word: 'dhawu-winha',  notes: 'dhawu (voice/word) + winha (hear/listen). "A thing for hearing voices." Simpler compound, slightly more transparent for learners.', proposedBy: 'Elder, Walgett', createdAt: '2025-02-01T00:00:00Z', endorsements: [{ name: 'Elder, Walgett', date: '2025-02-01T00:00:00Z' }, { name: 'Lisa K.', date: '2025-02-10T00:00:00Z' }] },
-        { id: 'alt-s2b', word: 'foon',          notes: 'Phonological borrowing from "phone". Consistent with how many Australian languages handle technology vocabulary — no invention required.', proposedBy: 'Researcher, Tamworth', createdAt: '2025-02-05T00:00:00Z', endorsements: [] }
+        { id: 'alt-s2a', word: 'dhawu-winha',  notes: 'Simpler compound, slightly more transparent for learners.', proposedBy: 'Authority A', proposedById: 'inf-s1', createdAt: '2025-02-01T00:00:00Z', endorsements: [{ name: 'Authority A', profileId: 'inf-s1', date: '2025-02-01T00:00:00Z' }, { name: 'Teacher B', profileId: 'inf-s2', date: '2025-02-10T00:00:00Z' }] },
+        { id: 'alt-s2b', word: 'foon', notes: 'Direct borrowing option.', proposedBy: 'Learner C', proposedById: 'inf-s3', createdAt: '2025-02-05T00:00:00Z', endorsements: [] }
       ],
       endorsements: [
-        { name: 'Lisa K.', role: 'Speaker', type: 'speaker', date: '2025-02-10T00:00:00Z', note: '"Voice from country" — that meaning feels beautiful and exactly right to me.' }
+        { name: 'Teacher B', profileId: 'inf-s2', role: 'Teacher and contributor', type: 'speaker', date: '2025-02-10T00:00:00Z', note: '"Voice from country" feels right for teaching use.' }
       ],
       contributions: [
-        { id: 'c-s2a', type: 'query', author: 'Community member', body: 'Has this word been tested with Yuwaalaraay-speaking families at Lightning Ridge? The compound feels right for Walgett but I want to make sure it travels.', fieldRef: '', status: 'open', createdAt: '2025-03-01T00:00:00Z' },
-        { id: 'c-s2b', type: 'parallel-form', author: 'Researcher, Tamworth', body: 'Kamilaroi/Gamilaraay equivalent candidate: "ngurambang-dhawu" could also apply given shared roots. Worth noting in the cross-language comparison.', fieldRef: 'word', status: 'open', createdAt: '2025-03-10T00:00:00Z' }
+        { id: 'c-s2a', type: 'query', author: 'Learner C', authorId: 'inf-s3', body: 'Should this be reviewed with more Yuwaalaraay-speaking families before it moves out of triage?', fieldRef: '', status: 'open', createdAt: '2025-03-01T00:00:00Z' }
       ],
       history: [
-        { id: 'h-s2a', actor: 'Community discussion, Walgett', action: 'Proposal created', diff: null, timestamp: '2025-01-20T00:00:00Z' },
-        { id: 'h-s2b', actor: 'Elder, Walgett', action: 'Alternative proposed: "dhawu-winha"', diff: null, timestamp: '2025-02-01T00:00:00Z' },
-        { id: 'h-s2c', actor: 'Researcher, Tamworth', action: 'Alternative proposed: "foon"', diff: null, timestamp: '2025-02-05T00:00:00Z' }
+        { id: 'h-s2a', actor: 'Teacher B', actorId: 'inf-s2', action: 'Proposal created', diff: null, timestamp: '2025-01-20T00:00:00Z' },
+        { id: 'h-s2b', actor: 'Authority A', actorId: 'inf-s1', action: 'Alternative proposed: "dhawu-winha"', diff: null, timestamp: '2025-02-01T00:00:00Z' },
+        { id: 'h-s2c', actor: 'Learner C', actorId: 'inf-s3', action: 'Alternative proposed: "foon"', diff: null, timestamp: '2025-02-05T00:00:00Z' }
       ]
     },
     {
       id: 'word-s3',
       word: 'bulaarr',
       language: 'gamilaraay',
+      languages: ['gamilaraay'],
       gloss: 'electricity, electric power',
       need: 'Traditional Gamilaraay has no word for electricity. The concept is needed for practical everyday speech, for teaching children about the natural and built environment, and for science education in language.',
       origin: 'Bulaarr is attested as a word for lightning in archival materials (cf. Mathews 1903; Ridley 1875). The semantic extension from lightning to electricity is direct and grounds the new usage firmly in ancestral knowledge — electricity is understood as the same power the sky holds.',
       notes: 'This word is already in informal use among several speaker families. The cultural authority committee reviewed archival attestation in January 2024 and formally endorsed its inclusion in the main dictionary.',
-      informantIds: ['inf-s1'],
-      tags: [{ label: 'TK Attribution' }, { label: 'TK Verified' }],
+      informantIds: ['inf-s1', 'inf-s4'],
+      tags: [{ label: 'TK Attribution' }],
       status: 'in-dictionary',
-      proposedBy: 'Language revival group',
+      statusChangedAt: '2024-01-10T00:00:00Z',
+      proposedBy: 'Authority A',
+      proposedById: 'inf-s1',
       createdAt: '2023-05-01T00:00:00Z',
       updatedAt: '2024-01-10T00:00:00Z',
       alternatives: [],
       endorsements: [
-        { name: 'Elder, Walgett',         role: 'Elder',              type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already using this word myself — it always made sense.' },
-        { name: 'Elder, Lightning Ridge', role: 'Elder',              type: 'cultural-authority', date: '2023-10-01T00:00:00Z', note: '' },
-        { name: 'Language Committee', role: 'Cultural Authority', type: 'cultural-authority', date: '2024-01-10T00:00:00Z', note: 'Formally endorsed for inclusion in the main dictionary following review of archival sources.' }
+        { name: 'Authority A', profileId: 'inf-s1', role: 'Cultural Authority', type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already in practical use.' }
       ],
       contributions: [
-        { id: 'c-s3a', type: 'source', author: 'Researcher, Tamworth', body: 'Mathews, R.H. (1903). "Languages of Some Native Tribes of Queensland, New South Wales and Victoria." Journal and Proceedings of the Royal Society of New South Wales, 37, 129–149. Pp. 141–142 document "bulaarr" as lightning.', fieldRef: 'origin', status: 'accepted', createdAt: '2023-07-15T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Added to etymology.' },
-        { id: 'c-s3b', type: 'source', author: 'Researcher, Tamworth', body: 'Ridley, W. (1875). Kamilaroi, and Other Australian Languages. Government Printer, Sydney. Relevant attestation on p. 84.', fieldRef: 'origin', status: 'accepted', createdAt: '2023-07-15T00:00:00Z', resolvedBy: 'Language Committee', resolvedNote: 'Added to etymology.' }
+        { id: 'c-s3a', type: 'source', author: 'Learner C', authorId: 'inf-s3', body: 'Archival sources attest bulaarr in a lightning sense, supporting semantic extension to electricity.', fieldRef: 'origin', status: 'accepted', createdAt: '2023-07-15T00:00:00Z', resolvedBy: 'Authority A', resolvedById: 'inf-s1', resolvedNote: 'Added to etymology.' }
       ],
       history: [
-        { id: 'h-s3a', actor: 'Language revival group', action: 'Proposal created', diff: null, timestamp: '2023-05-01T00:00:00Z' },
-        { id: 'h-s3b', actor: 'Researcher, Tamworth', action: 'Contribution added (Source / reference) — re: origin', diff: null, timestamp: '2023-07-15T00:00:00Z' },
-        { id: 'h-s3c', actor: 'Elder, Walgett', action: 'Endorsement added by Elder, Walgett', diff: null, timestamp: '2023-09-01T00:00:00Z' },
-        { id: 'h-s3d', actor: 'Language Committee', action: 'Status advanced to: In Dictionary', diff: null, timestamp: '2024-01-10T00:00:00Z' }
+        { id: 'h-s3a', actor: 'Authority A', actorId: 'inf-s1', action: 'Proposal created', diff: null, timestamp: '2023-05-01T00:00:00Z' },
+        { id: 'h-s3b', actor: 'Learner C', actorId: 'inf-s3', action: 'Contribution added (Source / reference) — re: origin', diff: null, timestamp: '2023-07-15T00:00:00Z' },
+        { id: 'h-s3c', actor: 'Authority A', actorId: 'inf-s1', action: 'Status advanced to: In Dictionary', diff: null, timestamp: '2024-01-10T00:00:00Z' }
+      ]
+    },
+    {
+      id: 'word-s4',
+      word: 'warran',
+      language: 'yuwaaliyaay',
+      languages: ['yuwaaliyaay'],
+      gloss: 'ceremonial meeting place',
+      need: 'A traditional term retained here only as a benign demo example for access filtering.',
+      origin: 'Demo-only entry created to exercise women-related protocol filtering without using sensitive content.',
+      notes: 'Visible only when the viewer has selected the corresponding women-related protocol preference.',
+      informantIds: ['inf-s2'],
+      tags: [{ label: 'TK Women General' }],
+      status: 'proposed',
+      statusChangedAt: '2026-04-01T00:00:00Z',
+      proposedBy: 'Teacher B',
+      proposedById: 'inf-s2',
+      createdAt: '2026-04-01T00:00:00Z',
+      updatedAt: '2026-04-01T00:00:00Z',
+      alternatives: [],
+      endorsements: [],
+      contributions: [],
+      history: [
+        { id: 'h-s4a', actor: 'Teacher B', actorId: 'inf-s2', action: 'Proposal created', diff: null, timestamp: '2026-04-01T00:00:00Z' }
+      ]
+    },
+    {
+      id: 'word-s5',
+      word: 'gulii',
+      language: 'gamilaraay',
+      languages: ['gamilaraay'],
+      gloss: 'story bundle',
+      need: 'Demo-only entry for sensitive protocol filtering.',
+      origin: 'Constructed for interface testing only.',
+      notes: 'This record should be hidden from general users unless they explicitly enable the culturally sensitive preference.',
+      informantIds: ['inf-s1'],
+      tags: [{ label: 'TK Culturally Sensitive', context: 'Demo-only sensitivity flag' }],
+      status: 'proposed',
+      statusChangedAt: '2026-04-02T00:00:00Z',
+      proposedBy: 'Authority A',
+      proposedById: 'inf-s1',
+      createdAt: '2026-04-02T00:00:00Z',
+      updatedAt: '2026-04-02T00:00:00Z',
+      alternatives: [],
+      endorsements: [],
+      contributions: [],
+      history: [
+        { id: 'h-s5a', actor: 'Authority A', actorId: 'inf-s1', action: 'Proposal created', diff: null, timestamp: '2026-04-02T00:00:00Z' }
+      ]
+    },
+    {
+      id: 'word-s6',
+      word: 'dhina-baa',
+      language: 'gamilaraay',
+      languages: ['gamilaraay'],
+      gloss: 'retired transport term',
+      need: 'Demonstrates the obsolete state.',
+      origin: 'Older modern coinage replaced by a better-supported form.',
+      notes: 'Verification labels are intentionally hidden when a record is obsolete.',
+      informantIds: ['inf-s4'],
+      tags: [{ label: 'TK Attribution' }],
+      status: 'obsolete',
+      statusChangedAt: '2026-03-12T00:00:00Z',
+      proposedBy: 'Archive Source D',
+      proposedById: 'inf-s4',
+      createdAt: '2025-06-01T00:00:00Z',
+      updatedAt: '2026-03-12T00:00:00Z',
+      alternatives: [],
+      endorsements: [],
+      contributions: [],
+      history: [
+        { id: 'h-s6a', actor: 'Archive Source D', actorId: 'inf-s4', action: 'Proposal created', diff: null, timestamp: '2025-06-01T00:00:00Z' },
+        { id: 'h-s6b', actor: 'Authority A', actorId: 'inf-s1', action: 'Status changed to: Obsolete', diff: null, timestamp: '2026-03-12T00:00:00Z' }
       ]
     }
   ],
@@ -1083,11 +1350,11 @@ const SAMPLE = {
       concept: 'a word for computer / laptop',
       description: 'The community needs a word for "computer" or "laptop". This technology is now central to everyday life — children use computers at school, adults use them for work, and language programs increasingly rely on digital tools. Without a language word, every reference defaults to English, which weakens immersion and creates a gap in the vocabulary of modern life.',
       languages: ['gamilaraay', 'yuwaalaraay'],
-      submittedBy: 'Language Nest teachers, Walgett 2025',
+      submittedBy: 'Teacher B',
+      submittedById: 'inf-s2',
       votes: [
-        { name: 'Elder, Lightning Ridge', note: 'Comes up every week in the language nest.', date: '2025-03-01T00:00:00Z' },
-        { name: 'Sam B.', note: '', date: '2025-03-05T00:00:00Z' },
-        { name: 'Lisa K.', note: 'My kids keep asking for this word.', date: '2025-03-10T00:00:00Z' }
+        { name: 'Teacher B', profileId: 'inf-s2', note: 'Comes up every week in the language nest.', date: '2025-03-01T00:00:00Z' },
+        { name: 'Learner C', profileId: 'inf-s3', note: 'Needed for teaching and homework contexts.', date: '2025-03-10T00:00:00Z' }
       ],
       status: 'open',
       createdAt: '2025-02-15T00:00:00Z',
@@ -1098,13 +1365,26 @@ const SAMPLE = {
       concept: 'a word for internet / the web',
       description: 'Related to but distinct from the computer need — the community needs a word for the internet itself. This concept is used constantly: "look it up on the internet", "I saw it online", "no internet today". A compound drawing on existing roots for "country", "voice", or "knowledge" could work well and has been discussed informally.',
       languages: ['gamilaraay', 'yuwaalaraay', 'yuwaaliyaay'],
-      submittedBy: 'Researcher, Tamworth',
+      submittedBy: 'Learner C',
+      submittedById: 'inf-s3',
       votes: [
-        { name: 'Community member', note: 'Needed for the digital literacy program.', date: '2025-04-01T00:00:00Z' }
+        { name: 'Learner C', profileId: 'inf-s3', note: 'Needed for the digital literacy program.', date: '2025-04-01T00:00:00Z' }
       ],
       status: 'open',
-      createdAt: '2025-03-20T00:00:00Z',
-      updatedAt: '2025-04-01T00:00:00Z'
+      createdAt: '2026-03-20T00:00:00Z',
+      updatedAt: '2026-04-01T00:00:00Z'
+    },
+    {
+      id: 'need-s3',
+      concept: 'a word for community notice board',
+      description: 'Demo need with no proposal yet. It is old enough to move into the recycle bin automatically.',
+      languages: ['gamilaraay'],
+      submittedBy: 'Teacher B',
+      submittedById: 'inf-s2',
+      votes: [],
+      status: 'open',
+      createdAt: '2025-01-01T00:00:00Z',
+      updatedAt: '2025-01-01T00:00:00Z'
     }
   ]
 };
@@ -1225,8 +1505,48 @@ const TK_LABELS = [
 // ════════════════════════════════════════════════
 
 // ── Word List ──────────────────────────────────
+function viewViewerPanel() {
+  const profiles = DB.getInformants();
+  const current = getCurrentProfile();
+  if (profiles.length === 0 || !current) return '';
+  const prefs = new Set(getProfileProtocolPrefs(current));
+  return `
+    <div class="viewer-panel">
+      <h3>Demo Viewer Profile</h3>
+      <p>Profiles now unify users and informants. The selected profile controls protocol-tag visibility and is recorded against new changes.</p>
+      <div class="viewer-row">
+        <div class="viewer-col">
+          <label>Current profile</label>
+          <select id="current-profile-select">
+            ${profiles.map(p => `
+              <option value="${esc(p.id)}"${p.id === current.id ? ' selected' : ''}>
+                ${esc(publicProfileName(p))}${p.canLogIn === false ? ' [informant only]' : ''}${p.isAuthority ? ' [authority]' : ''}
+              </option>
+            `).join('')}
+          </select>
+          <div class="viewer-meta">
+            <span class="badge badge-neutral">${esc(current.accountStatus || (current.canLogIn === false ? 'informant-only' : 'active'))}</span>
+            ${current.isAuthority ? '<span class="badge badge-authority">Authority access</span>' : '<span class="badge badge-speaker">General access</span>'}
+            <span class="badge badge-neutral">${esc(current.community || 'No community set')}</span>
+          </div>
+        </div>
+        <div class="viewer-col">
+          <label>Protocol tag preferences</label>
+          <div class="viewer-tag-prefs">
+            ${PROTOCOL_VISIBILITY_TAGS.map(label => `
+              <label class="viewer-pref">
+                <input type="checkbox" data-protocol-pref="${esc(label)}"${prefs.has(label) ? ' checked' : ''}${label === 'TK Seasonal' ? ' disabled' : ''}>
+                <span>${esc(displayTagName(label))}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
 function viewWordList() {
-  const all   = DB.getWords();
+  const all   = visibleWordsForProfile(DB.getWords(), getCurrentProfile());
   const words = all.filter(w => {
     if (State.statusFilter !== 'all' && w.status !== State.statusFilter) return false;
     if (State.langFilter   !== 'all' && !getLanguages(w).includes(State.langFilter)) return false;
@@ -1238,7 +1558,7 @@ function viewWordList() {
     return true;
   });
 
-  const counts = { proposed: 0, endorsed: 0, 'in-dictionary': 0 };
+  const counts = { triage: 0, proposed: 0, endorsed: 0, 'in-dictionary': 0, obsolete: 0, 'recycle-bin': 0 };
   all.forEach(w => counts[w.status] = (counts[w.status] || 0) + 1);
 
   const ft = (val, label, count) => `
@@ -1279,9 +1599,12 @@ function viewWordList() {
     <div class="filters">
       <div class="filter-tabs">
         ${ft('all',           'All',           all.length)}
+        ${ft('triage',        'Triage',        counts.triage)}
         ${ft('proposed',      'Proposed',      counts.proposed)}
         ${ft('endorsed',      'Endorsed',      counts.endorsed)}
         ${ft('in-dictionary', 'In Dictionary', counts['in-dictionary'])}
+        ${ft('obsolete',      'Obsolete',      counts.obsolete)}
+        ${ft('recycle-bin',   'Recycle Bin',   counts['recycle-bin'])}
       </div>
       <div class="filter-sep"></div>
       <div class="filter-tabs">
@@ -1300,6 +1623,7 @@ function viewWordList() {
              id="word-search" value="${esc(State.search)}" autocomplete="off">
     </div>
 
+    ${viewViewerPanel()}
     ${cardHtml}`;
 }
 
@@ -1322,11 +1646,11 @@ function wordCard(w) {
         ${cc > 0
           ? `<span class="badge badge-neutral">${cc} citation${cc !== 1 ? 's' : ''}</span>`
           : ''}
-        ${normalizeTags(w.tags).map(t => {
+        ${visibleTagsForWord(w).map(t => {
           const def = TK_LABELS.find(l => l.name === t.label);
           return def
             ? `<img src="${esc(def.icon)}" class="tk-icon-card" loading="lazy"
-                    alt="${esc(def.code)}" title="${esc(def.name)}${t.context ? ' — ' + t.context : ''}">`
+                    alt="${esc(def.code)}" title="${esc(displayTagName(def.name))}${t.context ? ' — ' + t.context : ''}">`
             : '';
         }).join('')}
       </div>
@@ -1346,28 +1670,32 @@ function wordCard(w) {
 function viewWordDetail(id) {
   const w = DB.getWord(id);
   if (!w) return `<a href="#/words" class="back-link">← Back</a><p>Word not found.</p>`;
+  const currentProfile = getCurrentProfile();
+  if (!wordVisibleToProfile(w, currentProfile)) {
+    return `<a href="#/words" class="back-link">← Back</a><p>This word is hidden by the current protocol-tag settings for <strong>${esc(publicProfileName(currentProfile))}</strong>.</p>`;
+  }
 
   const informants = DB.getInformants();
   const infNames   = w.informantIds
-    .map(iid => informants.find(i => i.id === iid)?.name || iid)
+    .map(iid => publicProfileName(informants.find(i => i.id === iid)) || iid)
     .filter(Boolean);
 
   const wordLangs = getLanguages(w);
   const hasSpellingVariants = wordLangs.length > 1 ||
     (w.spellingVariants && Object.keys(w.spellingVariants).length > 0);
 
-  const workflowSteps = ['proposed','endorsed','in-dictionary'];
-  const curIdx = workflowSteps.indexOf(w.status);
+  const workflowSteps = ['triage','proposed','endorsed','in-dictionary'];
   const workflowHtml = workflowSteps.map((s, i) => `
     ${i > 0 ? '<span class="workflow-arrow">→</span>' : ''}
     <span class="workflow-step ${w.status === s ? 'active' : ''}">${statusLabel(s)}</span>
   `).join('');
 
-  const canAdvance = (w.status === 'proposed' && w.endorsements.length >= 1)
+  const canAdvance = (w.status === 'triage')
+                  || (w.status === 'proposed' && w.endorsements.length >= 1)
                   || (w.status === 'endorsed' && w.endorsements.filter(e => e.type === 'cultural-authority').length >= 2);
 
-  const nextStatus   = { proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
-  const otherWords   = DB.getWords().filter(x => x.id !== w.id);
+  const nextStatus   = { triage: 'proposed', proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
+  const otherWords   = visibleWordsForProfile(DB.getWords(), currentProfile).filter(x => x.id !== w.id);
 
   const citeFormHtml = State.showCiteForm ? `
     <div class="inline-form" id="cite-form-wrap">
@@ -1747,7 +2075,7 @@ function viewWordDetail(id) {
         <div class="detail-label">Informants</div>
         <div class="detail-value">${infNames.map(n => esc(n)).join(', ')}</div>
       </div>` : ''}
-      ${w.tags.length > 0 ? `<hr class="divider">
+      ${visibleTagsForWord(w).length > 0 ? `<hr class="divider">
       <div class="detail-field">
         <div class="detail-label">TK Labels
           <a href="https://localcontexts.org/labels/traditional-knowledge-labels/"
@@ -1757,18 +2085,18 @@ function viewWordDetail(id) {
           </a>
         </div>
         <div class="tk-chips" style="margin-top:.35rem">
-          ${normalizeTags(w.tags).map(t => {
+          ${visibleTagsForWord(w).map(t => {
             const def = TK_LABELS.find(l => l.name === t.label);
             return `<div class="tk-chip"${def ? ` data-tip="${esc(def.desc)}"` : ''}>
               ${def ? `<img src="${esc(def.icon)}" class="tk-icon-sm" alt="${esc(def.code)}" loading="lazy">` : ''}
-              <span>${esc(t.label)}</span>
+              <span>${esc(displayTagName(t.label))}</span>
               ${t.context ? `<span class="tk-chip-ctx"> — ${esc(t.context)}</span>` : ''}
             </div>`;
           }).join('')}
         </div>
       </div>` : ''}
       <div style="margin-top:1rem;font-size:.78rem;color:var(--text-light)">
-        ${w.wordType === 'traditional' ? 'Recorded by' : 'Proposed by'} ${esc(w.proposedBy || '—')} · Added ${fmtDate(w.createdAt)}
+        ${w.wordType === 'traditional' ? 'Recorded by' : 'Proposed by'} ${esc(w.proposedBy || publicProfileName(DB.getInformant(w.proposedById)) || '—')} · Added ${fmtDate(w.createdAt)}
         ${w.updatedAt !== w.createdAt ? ` · Updated ${fmtDate(w.updatedAt)}` : ''}
       </div>
     </div>
@@ -1812,7 +2140,7 @@ function tkLabelFormItem(l, isChk, ctxValue) {
       <input type="checkbox" name="tags" value="${esc(l.name)}" data-tk-chk="1"${isChk ? ' checked' : ''}>
       <img src="${esc(l.icon)}" class="tk-icon-lg" alt="${esc(l.code)}" loading="lazy">
       <div class="tk-lbl-text">
-        <div class="tk-lbl-name">${esc(l.name)}<span class="tk-lbl-code">${esc(l.code)}</span></div>
+        <div class="tk-lbl-name">${esc(displayTagName(l.name))}<span class="tk-lbl-code">${esc(l.code)}</span></div>
       </div>
     </label>
     ${l.context ? `<div class="tk-ctx-wrap"${isChk ? '' : ' style="display:none"'}>
@@ -1829,14 +2157,22 @@ function viewWordForm(id, preNeedId = null) {
   const title = w ? `Edit: ${w.word}` : 'Propose a New Word';
   const infList = DB.getInformants();
   const allNeeds = DB.getNeeds();
+  const linkedNeed = !w && preNeedId ? DB.getNeed(preNeedId) : null;
+  const suggestedGloss = linkedNeed ? linkedNeed.concept.replace(/^a word for\s+/i, '').trim() : '';
+  const currentProfile = getCurrentProfile();
 
-  const val      = (f, def='') => w ? esc(w[f] ?? def) : def;
+  const formDefaults = {
+    gloss: suggestedGloss,
+    need: linkedNeed?.description || '',
+    proposedBy: publicProfileName(currentProfile),
+  };
+  const val      = (f, def='') => esc(w ? (w[f] ?? def) : (formDefaults[f] ?? def));
   const sel      = (f, v) => (w && w[f] === v) ? 'selected' : '';
   const normTags = normalizeTags(w?.tags || []);
   const chk      = tagName => normTags.some(t => t.label === tagName) ? 'checked' : '';
   const tagCtx   = tagName => esc(normTags.find(t => t.label === tagName)?.context || '');
   const infSel   = iid  => (w?.informantIds?.includes(iid)) ? 'selected' : '';
-  const effLangs = getLanguages(w);
+  const effLangs = w ? getLanguages(w) : (linkedNeed?.languages || []);
 
   return `
     <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="back-link">← Back</a>
@@ -1900,9 +2236,12 @@ function viewWordForm(id, preNeedId = null) {
           <div class="form-group">
             <label>Status</label>
             <select name="status">
+              <option value="triage"        ${sel('status','triage')}>Triage</option>
               <option value="proposed"      ${sel('status','proposed')}>Proposed</option>
               <option value="endorsed"      ${sel('status','endorsed')}>Endorsed</option>
               <option value="in-dictionary" ${sel('status','in-dictionary')}>In Dictionary</option>
+              <option value="obsolete"      ${sel('status','obsolete')}>Obsolete</option>
+              <option value="recycle-bin"   ${sel('status','recycle-bin')}>Recycle Bin</option>
             </select>
           </div>
           <div class="form-group">
@@ -1963,7 +2302,7 @@ function viewWordForm(id, preNeedId = null) {
       </div>
 
       <div class="form-section">
-        <h3>Informants &amp; TK Labels</h3>
+        <h3>Informants</h3>
         <div class="form-grid">
           ${infList.length > 0 ? `
           <div class="form-group span-2">
@@ -1985,37 +2324,39 @@ function viewWordForm(id, preNeedId = null) {
           </div>`}
           <div class="form-group span-2">
             <label>TK Labels</label>
-            <div class="field-hint" style="margin-bottom:.6rem">
-              Select applicable
-              <a href="https://localcontexts.org/labels/traditional-knowledge-labels/" target="_blank"
-                 rel="noopener" style="color:var(--primary)">Traditional Knowledge Labels</a>
-              from <a href="https://localcontexts.org" target="_blank" rel="noopener"
-                      style="color:var(--primary)">Local Contexts</a>.
-              Hover any label to see usage guidance.
-              Labels marked with a context field will reveal an input when selected.
-            </div>
-            ${['Provenance','Protocol','Permission'].map(cat => `
-              <div class="tk-cat-hd">${cat}</div>
-              <div class="tk-label-grid">
-                ${TK_LABELS.filter(l => l.cat === cat)
-                  .map(l => tkLabelFormItem(l, chk(l.name) === 'checked', tagCtx(l.name)))
-                  .join('')}
-              </div>`).join('')}
+            ${currentProfile?.isAuthority ? `
+              <div class="field-hint" style="margin-bottom:.6rem">
+                Cultural authorities can update labels in any state. <strong>Verified</strong> and <strong>Non-Verified</strong>
+                are managed automatically by the workflow and are not selectable here.
+              </div>
+              ${['Provenance','Protocol','Permission'].map(cat => `
+                <div class="tk-cat-hd">${cat}</div>
+                <div class="tk-label-grid">
+                  ${TK_LABELS.filter(l => l.cat === cat && !['TK Verified', 'TK Non-Verified'].includes(l.name))
+                    .map(l => tkLabelFormItem(l, chk(l.name) === 'checked', tagCtx(l.name)))
+                    .join('')}
+                </div>`).join('')}
+            ` : `
+              <p style="font-size:.875rem;color:var(--text-muted);margin-top:.25rem">
+                Labels are now checked during triage and endorsement review. New proposals start with
+                <strong>Non-Verified</strong> automatically, and cultural authorities can update the rest later.
+              </p>
+            `}
           </div>
         </div>
       </div>
 
       <div style="padding:.75rem 0 0">
         <div class="form-group" style="max-width:340px">
-          <label>Your name <span style="font-size:.75rem;font-weight:400;color:var(--text-muted)">(recorded in change history)</span></label>
-          <input type="text" name="historyActor" placeholder="Name or initials — optional" autocomplete="off">
+          <label>Current profile <span style="font-size:.75rem;font-weight:400;color:var(--text-muted)">(recorded in change history)</span></label>
+          <input type="text" value="${esc(publicProfileName(currentProfile))}" disabled>
         </div>
       </div>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">${w ? 'Save Changes' : 'Submit Proposal'}</button>
         <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="btn btn-secondary">Cancel</a>
-        ${w ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
+        ${w && ['obsolete', 'recycle-bin'].includes(w.status) ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
                        data-action="delete-word" data-word-id="${esc(id)}">Delete word</button>` : ''}
       </div>
     </form>`;
@@ -2029,9 +2370,9 @@ function viewInformantList() {
   const bodyHtml = list.length === 0
     ? `<div class="empty-state">
         <div class="empty-icon">👤</div>
-        <h3>No informants yet</h3>
-        <p>Informants are the people whose knowledge informs the words in this database — elders, language authorities, speakers and researchers.</p>
-        <a href="#/informants/new" class="btn btn-primary">Add Informant</a>
+        <h3>No profiles yet</h3>
+        <p>Profiles unify users and informants. Some can log in; others remain informant-only references.</p>
+        <a href="#/informants/new" class="btn btn-primary">Add Profile</a>
       </div>`
     : `<div class="informant-list">${list.map(inf => {
         const refCount = words.filter(w => w.informantIds.includes(inf.id)).length;
@@ -2039,9 +2380,11 @@ function viewInformantList() {
           <div class="card informant-card">
             <div class="informant-avatar">${initials(inf.name)}</div>
             <div class="informant-info">
-              <div class="informant-name">${esc(inf.name)}</div>
+              <div class="informant-name">${esc(publicProfileName(inf))}</div>
               <div class="informant-sub">
                 ${esc(inf.community)}${inf.role ? ` · ${esc(inf.role)}` : ''}
+                ${inf.canLogIn === false ? ' · Informant only' : ' · Can log in'}
+                ${inf.isAuthority ? ' · Cultural authority' : ''}
                 ${refCount > 0 ? ` · Referenced in ${refCount} word${refCount > 1 ? 's' : ''}` : ''}
               </div>
               ${inf.notes ? `<div style="font-size:.82rem;color:var(--text-muted);margin-top:.3rem">${esc(inf.notes)}</div>` : ''}
@@ -2056,8 +2399,8 @@ function viewInformantList() {
 
   return `
     <div class="page-header">
-      <h2>Informants</h2>
-      <a href="#/informants/new" class="btn btn-primary">+ Add Informant</a>
+      <h2>Profiles</h2>
+      <a href="#/informants/new" class="btn btn-primary">+ Add Profile</a>
     </div>
     ${bodyHtml}`;
 }
@@ -2065,21 +2408,25 @@ function viewInformantList() {
 // ── Informant Form ─────────────────────────────
 function viewInformantForm(id) {
   const inf   = id ? DB.getInformant(id) : null;
-  const title = inf ? `Edit: ${inf.name}` : 'Add Informant';
+  const title = inf ? `Edit: ${publicProfileName(inf)}` : 'Add Profile';
   const val   = (f) => inf ? esc(inf[f] ?? '') : '';
 
   return `
-    <a href="#/informants" class="back-link">← Informants</a>
+    <a href="#/informants" class="back-link">← Profiles</a>
     <div class="page-header"><h2>${title}</h2></div>
 
     <form id="informant-form">
       <div class="form-section">
-        <h3>Informant Details</h3>
+        <h3>Profile Details</h3>
         <div class="form-grid">
           <div class="form-group span-2">
-            <label>Full name <span class="req">*</span></label>
+            <label>Public profile label <span class="req">*</span></label>
             <input type="text" name="name" value="${val('name')}" required
-                   placeholder="e.g. Uncle Arthur Dodd">
+                   placeholder="e.g. Authority A">
+          </div>
+          <div class="form-group span-2">
+            <label>Identity notes</label>
+            <textarea name="identityNotes" placeholder="Optional identifying details kept only on the profile. Cultural authorities may overwrite or erase this field.">${val('identityNotes')}</textarea>
           </div>
           <div class="form-group">
             <label>Community / Country</label>
@@ -2092,20 +2439,29 @@ function viewInformantForm(id) {
                    placeholder="e.g. Elder, Language Authority, Researcher">
           </div>
           <div class="form-group span-2">
-            <label>Notes</label>
+            <label>General notes</label>
             <textarea name="notes"
               placeholder="Background, context, recordings associated with this person, dates active…">${val('notes')}</textarea>
             <div class="field-hint">
-              Note: this database stores contextual notes only.
-              Actual recordings and archival materials should be held in the main repository
-              with appropriate access controls.
+              Avoid repeating identifying information outside this profile. Use the public label elsewhere in the system.
             </div>
+          </div>
+          <div class="form-group">
+            <label>Login status</label>
+            <select name="accountStatus">
+              <option value="active" ${inf?.accountStatus === 'active' || !inf ? 'selected' : ''}>Active user</option>
+              <option value="informant-only" ${inf?.accountStatus === 'informant-only' ? 'selected' : ''}>Informant only</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Authority role</label>
+            <label class="checkbox-label"><input type="checkbox" name="isAuthority" value="1"${inf?.isAuthority ? ' checked' : ''}> Cultural authority</label>
           </div>
         </div>
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">${inf ? 'Save Changes' : 'Add Informant'}</button>
+        <button type="submit" class="btn btn-primary">${inf ? 'Save Changes' : 'Add Profile'}</button>
         <a href="#/informants" class="btn btn-secondary">Cancel</a>
         ${inf ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
                           data-action="delete-informant" data-inf-id="${esc(id)}">Delete</button>` : ''}
@@ -2115,7 +2471,7 @@ function viewInformantForm(id) {
 
 // ── Need List ──────────────────────────────────
 function viewNeedList() {
-  const words = DB.getWords();
+  const words = visibleWordsForProfile(DB.getWords(), getCurrentProfile());
   const all   = DB.getNeeds();
   const needs = all.filter(n => {
     if (State.needStatusFilter !== 'all' && (n.status || 'open') !== State.needStatusFilter) return false;
@@ -2127,7 +2483,7 @@ function viewNeedList() {
     return true;
   });
 
-  const counts = { open: 0, addressed: 0 };
+  const counts = { open: 0, addressed: 0, 'recycle-bin': 0 };
   all.forEach(n => { const s = n.status || 'open'; counts[s] = (counts[s] || 0) + 1; });
 
   const ft = (val, label, count) => `
@@ -2159,7 +2515,7 @@ function viewNeedList() {
           <div class="card card-clickable word-card" data-goto="/needs/${esc(n.id)}">
             <div class="word-card-top">
               <div class="word-card-word" style="font-size:1.05rem">${esc(n.concept)}</div>
-              <span class="badge badge-need-${esc(status)}">${status === 'addressed' ? 'Addressed' : 'Open'}</span>
+              <span class="badge badge-need-${esc(status)}">${status === 'addressed' ? 'Addressed' : (status === 'recycle-bin' ? 'Recycle Bin' : 'Open')}</span>
             </div>
             <div class="word-card-gloss">${esc(truncate(n.description, 120))}</div>
             <div class="word-card-meta">
@@ -2192,6 +2548,7 @@ function viewNeedList() {
         ${ft('all',        'All',       all.length)}
         ${ft('open',       'Open',      counts.open)}
         ${ft('addressed',  'Addressed', counts.addressed)}
+        ${ft('recycle-bin','Recycle Bin', counts['recycle-bin'])}
       </div>
       <div class="filter-sep"></div>
       <div class="filter-tabs">
@@ -2212,7 +2569,7 @@ function viewNeedDetail(id) {
   const n = DB.getNeed(id);
   if (!n) return `<a href="#/needs" class="back-link">← Needs</a><p>Need not found.</p>`;
 
-  const words = DB.getWords();
+  const words = visibleWordsForProfile(DB.getWords(), getCurrentProfile());
   const proposals = words.filter(w => w.needId === id);
   const votes  = n.votes || [];
   const status = n.status || 'open';
@@ -2277,7 +2634,7 @@ function viewNeedDetail(id) {
     <div style="margin-bottom:1.25rem">
       <div style="display:flex;align-items:flex-start;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem">
         <h2 style="font-size:1.7rem;font-weight:800;color:var(--primary);line-height:1.2">${esc(n.concept)}</h2>
-        <span class="badge badge-need-${esc(status)}" style="margin-top:.3rem">${status === 'addressed' ? 'Addressed' : 'Open'}</span>
+        <span class="badge badge-need-${esc(status)}" style="margin-top:.3rem">${status === 'addressed' ? 'Addressed' : (status === 'recycle-bin' ? 'Recycle Bin' : 'Open')}</span>
       </div>
       <div class="word-detail-badges">${langs}</div>
     </div>
@@ -2464,10 +2821,10 @@ function viewWordHistory(id) {
           : '';
         return `
           <div class="history-entry">
-            <div class="history-avatar">${initials(h.actor)}</div>
+            <div class="history-avatar">${initials(resolveActorLabel(h))}</div>
             <div class="history-body">
               <div class="history-action">${esc(h.action)}</div>
-              <div class="history-meta">${esc(h.actor)} · ${fmtDate(h.timestamp)}</div>
+              <div class="history-meta">${esc(resolveActorLabel(h))} · ${fmtDate(h.timestamp)}</div>
               ${diffHtml}
             </div>
           </div>`;
@@ -2491,6 +2848,7 @@ function viewWordHistory(id) {
 // RENDER
 // ════════════════════════════════════════════════
 function render(route) {
+  autoArchiveStaleRecords();
   const app = document.getElementById('app');
   const nav = document.getElementById('site-nav');
 
@@ -2617,17 +2975,19 @@ function attachFormHandlers(route) {
     wordForm.addEventListener('submit', e => {
       e.preventDefault();
       const fd = new FormData(wordForm);
-      // Build tags as { label, context? } objects
-      const tags = fd.getAll('tags').map(label => {
-        const def = TK_LABELS.find(l => l.name === label);
-        if (def && def.context) {
-          const ctx = (fd.get('tk_ctx_' + label.replace(/\W+/g, '_')) || '').trim();
-          return ctx ? { label, context: ctx } : { label };
-        }
-        return { label };
-      });
       const infIds = fd.getAll('informantIds');
       const selectedLangs = fd.getAll('languages');
+      const currentProfile = getCurrentProfile();
+      const selectedTags = currentProfile?.isAuthority
+        ? fd.getAll('tags').map(label => {
+            const def = TK_LABELS.find(l => l.name === label);
+            if (def && def.context) {
+              const ctx = (fd.get('tk_ctx_' + label.replace(/\W+/g, '_')) || '').trim();
+              return ctx ? { label, context: ctx } : { label };
+            }
+            return { label };
+          })
+        : [];
       if (selectedLangs.length === 0) {
         alert('Please select at least one language.');
         return;
@@ -2647,16 +3007,21 @@ function attachFormHandlers(route) {
         need:            (fd.get('need') || '').trim(),
         origin:          (fd.get('origin') || '').trim(),
         notes:           (fd.get('notes') || '').trim(),
-        proposedBy:      (fd.get('proposedBy') || '').trim(),
-        status:          fd.get('status') || 'proposed',
+        proposedBy:      (fd.get('proposedBy') || '').trim() || publicProfileName(currentProfile),
+        proposedById:    currentProfile?.id || null,
+        status:          fd.get('status') || 'triage',
+        statusChangedAt: now(),
         informantIds:    infIds,
-        tags,
+        tags:            selectedTags,
         needId:          (fd.get('needId') || '').trim() || null,
       };
-      const actor = (fd.get('historyActor') || '').trim() || 'Anonymous';
+      data.tags = applyManagedVerificationTag(data.status, data.tags);
+      const actor = currentProfile ? { id: currentProfile.id, label: publicProfileName(currentProfile) } : 'Anonymous';
       if (route.id) {
         // Compute field-level diff for history
         const old = DB.getWord(route.id);
+        data.tags = applyManagedVerificationTag(data.status, currentProfile?.isAuthority ? data.tags : old.tags);
+        data.statusChangedAt = old.status !== data.status ? now() : (old.statusChangedAt || old.updatedAt || old.createdAt);
         const diffFields = ['word','gloss','need','origin','notes','proposedBy','status','wordType'];
         const diff = {};
         diffFields.forEach(f => {
@@ -2674,7 +3039,7 @@ function attachFormHandlers(route) {
         toast('Word updated.');
         Router.go(`/words/${route.id}`);
       } else {
-        const initEntry = { id: uuid(), actor, action: 'Proposal created', diff: null, timestamp: now() };
+        const initEntry = { id: uuid(), actor: normalizeActorRef(actor).label, actorId: normalizeActorRef(actor).id, action: 'Proposal created', diff: null, timestamp: now() };
         const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], citations: [], contributions: [], history: [initEntry], createdAt: now(), updatedAt: now() });
         toast('Word proposal submitted.');
         Router.go(`/words/${w.id}`);
@@ -2688,18 +3053,25 @@ function attachFormHandlers(route) {
     infForm.addEventListener('submit', e => {
       e.preventDefault();
       const fd = new FormData(infForm);
+      const existing = route.id ? DB.getInformant(route.id) : null;
       const data = {
         name:      fd.get('name').trim(),
         community: (fd.get('community') || '').trim(),
         role:      (fd.get('role') || '').trim(),
         notes:     (fd.get('notes') || '').trim(),
+        publicName:(fd.get('name') || '').trim(),
+        identityNotes: (fd.get('identityNotes') || '').trim(),
+        accountStatus: fd.get('accountStatus') || 'active',
+        canLogIn:   (fd.get('accountStatus') || 'active') !== 'informant-only',
+        isAuthority: !!fd.get('isAuthority'),
+        protocolTagPrefs: existing?.protocolTagPrefs || ['TK Seasonal'],
       };
       if (route.id) {
         DB.updateInformant(route.id, data);
-        toast('Informant updated.');
+        toast('Profile updated.');
       } else {
         DB.addInformant({ id: uuid(), ...data, createdAt: now() });
-        toast('Informant added.');
+        toast('Profile added.');
       }
       Router.go('/informants');
     });
@@ -2716,11 +3088,13 @@ function attachFormHandlers(route) {
         alert('Please select at least one language.');
         return;
       }
+      const currentProfile = getCurrentProfile();
       const data = {
         concept:     fd.get('concept').trim(),
         description: (fd.get('description') || '').trim(),
         languages:   selectedLangs,
-        submittedBy: (fd.get('submittedBy') || '').trim(),
+        submittedBy: (fd.get('submittedBy') || '').trim() || publicProfileName(currentProfile),
+        submittedById: currentProfile?.id || null,
       };
       if (route.id) {
         DB.updateNeed(route.id, data);
@@ -2740,12 +3114,13 @@ function attachFormHandlers(route) {
     needVoteForm.addEventListener('submit', e => {
       e.preventDefault();
       const fd   = new FormData(needVoteForm);
-      const name = fd.get('name').trim();
+      const currentProfile = getCurrentProfile();
+      const name = (fd.get('name') || '').trim() || publicProfileName(currentProfile);
       if (!name) return;
       const note = (fd.get('note') || '').trim();
       const n = DB.getNeed(route.id);
       if (!n) return;
-      const votes = [...(n.votes || []), { name, note, date: now() }];
+      const votes = [...(n.votes || []), { name, profileId: currentProfile?.id || null, note, date: now() }];
       DB.updateNeed(route.id, { votes });
       toast('Vote recorded. Thank you!');
       State.showNeedVoteForm = false;
@@ -2761,15 +3136,18 @@ function attachFormHandlers(route) {
       const fd = new FormData(endorseForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
+      const currentProfile = getCurrentProfile();
       const endr = {
-        name: fd.get('name').trim(),
+        name: (fd.get('name') || '').trim() || publicProfileName(currentProfile),
+        profileId: currentProfile?.id || null,
         role: (fd.get('role') || '').trim(),
         type: fd.get('type'),
         note: (fd.get('note') || '').trim(),
         date: now(),
       };
       const endorsements = [...w.endorsements, endr];
-      DB.updateWordWithHistory(route.id, { endorsements }, endr.name,
+      const nextStatus = (endr.type === 'cultural-authority' && w.status === 'proposed') ? 'endorsed' : w.status;
+      DB.updateWordWithHistory(route.id, { endorsements, status: nextStatus, statusChangedAt: nextStatus !== w.status ? now() : (w.statusChangedAt || w.updatedAt || w.createdAt), tags: applyManagedVerificationTag(nextStatus, w.tags) }, currentProfile ? { id: currentProfile.id, label: publicProfileName(currentProfile) } : endr.name,
         `Endorsement added by ${endr.name}`, null);
       State.showEndorseForm = false;
       toast('Endorsement recorded.');
@@ -2785,16 +3163,18 @@ function attachFormHandlers(route) {
       const fd = new FormData(citeForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
+      const currentProfile = getCurrentProfile();
       const cite = {
         id:     uuid(),
         source: fd.get('source').trim(),
         quote:  (fd.get('quote')  || '').trim(),
-        usedBy: (fd.get('usedBy') || '').trim(),
+        usedBy: (fd.get('usedBy') || '').trim() || publicProfileName(currentProfile),
+        usedById: currentProfile?.id || null,
         date:   now(),
       };
       const citations = [...(w.citations || []), cite];
       DB.updateWordWithHistory(route.id, { citations },
-        cite.usedBy || 'Contributor',
+        currentProfile ? { id: currentProfile.id, label: publicProfileName(currentProfile) } : (cite.usedBy || 'Contributor'),
         `Citation added: "${truncate(cite.source, 80)}"`, null);
       State.showCiteForm = false;
       toast('Citation recorded.');
@@ -2810,17 +3190,19 @@ function attachFormHandlers(route) {
       const fd = new FormData(altForm);
       const w  = DB.getWord(route.id);
       if (!w) return;
+      const currentProfile = getCurrentProfile();
       const alt = {
         id:          uuid(),
         word:        fd.get('word').trim(),
         notes:       (fd.get('notes') || '').trim(),
-        proposedBy:  (fd.get('proposedBy') || '').trim(),
+        proposedBy:  (fd.get('proposedBy') || '').trim() || publicProfileName(currentProfile),
+        proposedById: currentProfile?.id || null,
         createdAt:   now(),
         endorsements: [],
       };
       const alternatives = [...w.alternatives, alt];
       DB.updateWordWithHistory(route.id, { alternatives },
-        alt.proposedBy || 'Contributor',
+        currentProfile ? { id: currentProfile.id, label: publicProfileName(currentProfile) } : (alt.proposedBy || 'Contributor'),
         `Alternative proposed: "${alt.word}"`, null);
       State.showAltForm = false;
       toast('Alternative added.');
@@ -2996,6 +3378,11 @@ document.getElementById('app').addEventListener('click', e => {
   // Need: delete
   if (action === 'delete-need') {
     const nid = actionEl.dataset.needId;
+    const need = DB.getNeed(nid);
+    if (!need || (need.status || 'open') !== 'recycle-bin') {
+      alert('Only needs in the Recycle Bin can be deleted.');
+      return;
+    }
     if (confirm('Delete this need permanently?')) {
       DB.deleteNeed(nid);
       toast('Need deleted.');
@@ -3007,9 +3394,12 @@ document.getElementById('app').addEventListener('click', e => {
   // Advance word status
   if (action === 'advance-status') {
     const next  = actionEl.dataset.next;
-    const actor = (prompt('Your name (for change history, optional):') || '').trim() || 'Anonymous';
+    const currentProfile = getCurrentProfile();
+    const actor = currentProfile ? { id: currentProfile.id, label: publicProfileName(currentProfile) } : 'Anonymous';
+    const w = DB.getWord(route.id);
+    if (!w) return;
     if (next && confirm(`Advance this word to "${statusLabel(next)}"?`)) {
-      DB.updateWordWithHistory(route.id, { status: next }, actor,
+      DB.updateWordWithHistory(route.id, { status: next, statusChangedAt: now(), tags: applyManagedVerificationTag(next, w.tags) }, actor,
         `Status advanced to: ${statusLabel(next)}`, null);
       toast(`Status → ${statusLabel(next)}`);
       reRenderDetail(route.id);
@@ -3060,6 +3450,11 @@ document.getElementById('app').addEventListener('click', e => {
   // Delete word
   if (action === 'delete-word') {
     const wid = actionEl.dataset.wordId;
+    const word = DB.getWord(wid);
+    if (!word || !['obsolete', 'recycle-bin'].includes(word.status)) {
+      alert('Only words in Obsolete or Recycle Bin can be deleted.');
+      return;
+    }
     if (confirm('Delete this word permanently?')) {
       DB.deleteWord(wid);
       toast('Word deleted.');
@@ -3110,6 +3505,7 @@ document.getElementById('app').addEventListener('click', e => {
     if (confirm('This will replace all current data with sample data. Continue?')) {
       DB.clearAll();
       DB.importAll(SAMPLE);
+      DB.saveViewerSettings({ currentProfileId: SAMPLE.informants[2].id });
       toast('Sample data loaded.');
       render(Router.parse());
     }
@@ -3129,6 +3525,25 @@ document.getElementById('app').addEventListener('click', e => {
 
 // File import handler
 document.getElementById('app').addEventListener('change', e => {
+  if (e.target.id === 'current-profile-select') {
+    const settings = currentViewerSettings();
+    settings.currentProfileId = e.target.value;
+    DB.saveViewerSettings(settings);
+    render(Router.parse());
+    return;
+  }
+  if (e.target.matches('[data-protocol-pref]')) {
+    const current = getCurrentProfile();
+    if (!current) return;
+    const prefs = new Set(current.protocolTagPrefs || []);
+    const label = e.target.dataset.protocolPref;
+    if (e.target.checked) prefs.add(label);
+    else prefs.delete(label);
+    prefs.add('TK Seasonal');
+    DB.updateInformant(current.id, { protocolTagPrefs: [...prefs] });
+    render(Router.parse());
+    return;
+  }
   if (e.target.id === 'import-file') {
     const file = e.target.files[0];
     if (!file) return;
