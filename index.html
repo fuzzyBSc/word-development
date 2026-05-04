@@ -133,9 +133,10 @@
     .badge-gamilaraay  { background: #fdf0e8; color: #7b3f00 }
     .badge-yuwaalaraay { background: #eaf3e9; color: #2d5a27 }
     .badge-yuwaaliyaay { background: #f3eaf9; color: #5a2d7a }
-    .badge-authority   { background: #fff3cd; color: #7a5500 }
-    .badge-speaker     { background: #d1ecf1; color: #0a5060 }
-    .badge-neutral     { background: var(--surface-2); color: var(--text-muted) }
+    .badge-authority    { background: #fff3cd; color: #7a5500 }
+    .badge-speaker      { background: #d1ecf1; color: #0a5060 }
+    .badge-neutral      { background: var(--surface-2); color: var(--text-muted) }
+    .badge-traditional  { background: #f0e6d8; color: #5c3010 }
 
     /* ── Cards ── */
     .card {
@@ -361,6 +362,25 @@
     .endorsement-name   { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem }
     .endorsement-note   { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem; line-height: 1.6 }
     .endorsement-date   { font-size: 0.75rem; color: var(--text-light); margin-top: 0.2rem }
+
+    /* ── Citations ── */
+    .citation-item {
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .citation-item:last-child { border-bottom: none }
+    .citation-source { font-weight: 600; font-size: 0.9rem }
+    .citation-usedby { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem }
+    .citation-quote {
+      font-size: 0.875rem;
+      color: var(--text);
+      font-style: italic;
+      margin: 0.35rem 0 0.2rem;
+      padding-left: 0.875rem;
+      border-left: 3px solid var(--border);
+      line-height: 1.6;
+    }
+    .citation-date { font-size: 0.75rem; color: var(--text-light); margin-top: 0.2rem }
 
     /* ── Inline forms ── */
     .inline-form {
@@ -785,9 +805,11 @@ function toast(msg) {
 const State = {
   statusFilter: 'all',
   langFilter:   'all',
+  typeFilter:   'all',
   search:       '',
   showEndorseForm: false,
   showAltForm:     false,
+  showCiteForm:    false,
 };
 
 // ════════════════════════════════════════════════
@@ -1020,6 +1042,7 @@ function viewWordList() {
   const words = all.filter(w => {
     if (State.statusFilter !== 'all' && w.status !== State.statusFilter) return false;
     if (State.langFilter   !== 'all' && !getLanguages(w).includes(State.langFilter)) return false;
+    if (State.typeFilter   !== 'all' && (w.wordType || 'new-word') !== State.typeFilter) return false;
     if (State.search) {
       const q = State.search.toLowerCase();
       if (!w.word.toLowerCase().includes(q) && !w.gloss.toLowerCase().includes(q)) return false;
@@ -1039,6 +1062,12 @@ function viewWordList() {
   const fl = (val, label) => `
     <button class="filter-tab ${State.langFilter === val ? 'active' : ''}"
             data-filter-lang="${esc(val)}">
+      ${esc(label)}
+    </button>`;
+
+  const ft2 = (val, label) => `
+    <button class="filter-tab ${State.typeFilter === val ? 'active' : ''}"
+            data-filter-type="${esc(val)}">
       ${esc(label)}
     </button>`;
 
@@ -1073,6 +1102,12 @@ function viewWordList() {
         ${fl('yuwaalaraay',   'Yuwaalaraay')}
         ${fl('yuwaaliyaay',   'Yuwaaliyaay')}
       </div>
+      <div class="filter-sep"></div>
+      <div class="filter-tabs">
+        ${ft2('all',         'All types')}
+        ${ft2('new-word',    'New words')}
+        ${ft2('traditional', 'Traditional')}
+      </div>
       <input class="search-input" type="text" placeholder="Search words…"
              id="word-search" value="${esc(State.search)}" autocomplete="off">
     </div>
@@ -1082,6 +1117,7 @@ function viewWordList() {
 
 function wordCard(w) {
   const ec = w.endorsements.length;
+  const cc = (w.citations || []).length;
   return `
     <div class="card card-clickable word-card" data-goto="/words/${esc(w.id)}">
       <div class="word-card-top">
@@ -1090,9 +1126,13 @@ function wordCard(w) {
       </div>
       <div class="word-card-gloss">${esc(w.gloss)}</div>
       <div class="word-card-meta">
+        ${w.wordType === 'traditional' ? '<span class="badge badge-traditional">Traditional</span>' : ''}
         ${getLanguages(w).map(langBadge).join('')}
         ${w.alternatives.length > 0
           ? `<span class="badge badge-neutral">${w.alternatives.length} alt${w.alternatives.length > 1 ? 's' : ''}</span>`
+          : ''}
+        ${cc > 0
+          ? `<span class="badge badge-neutral">${cc} citation${cc !== 1 ? 's' : ''}</span>`
           : ''}
         ${normalizeTags(w.tags).map(t => {
           const def = TK_LABELS.find(l => l.name === t.label);
@@ -1139,6 +1179,38 @@ function viewWordDetail(id) {
                   || (w.status === 'endorsed' && w.endorsements.filter(e => e.type === 'cultural-authority').length >= 2);
 
   const nextStatus = { proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
+
+  const citeFormHtml = State.showCiteForm ? `
+    <div class="inline-form" id="cite-form-wrap">
+      <h4>Add Citation</h4>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.875rem;line-height:1.6">
+        Record a real-world usage of this word — in a classroom, community event, publication, or conversation — as evidence it is in active circulation.
+      </p>
+      <form id="cite-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Source <span class="req">*</span></label>
+            <input type="text" name="source" required
+                   placeholder="e.g. Walgett Language Nest, June 2025">
+          </div>
+          <div class="form-group">
+            <label>Used by</label>
+            <input type="text" name="usedBy"
+                   placeholder="Person or group who used the word">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:.75rem">
+          <label>Usage / quote</label>
+          <textarea name="quote"
+            placeholder="The actual usage or a close paraphrase — e.g. 'Children spontaneously used yarraman-gali when pointing at cars outside the classroom.'"
+            style="min-height:70px"></textarea>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-primary btn-sm">Save Citation</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-cite">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
 
   const endorseFormHtml = State.showEndorseForm ? `
     <div class="inline-form" id="endorse-form-wrap">
@@ -1221,6 +1293,17 @@ function viewWordDetail(id) {
           </div>`;
       }).join('');
 
+  const citations = w.citations || [];
+  const citationsHtml = citations.length === 0 && !State.showCiteForm
+    ? `<p style="font-size:.875rem;color:var(--text-muted)">No citations recorded yet.</p>`
+    : citations.map(c => `
+        <div class="citation-item">
+          <div class="citation-source">${esc(c.source)}</div>
+          ${c.usedBy ? `<div class="citation-usedby">Used by ${esc(c.usedBy)}</div>` : ''}
+          ${c.quote  ? `<div class="citation-quote">${esc(c.quote)}</div>` : ''}
+          <div class="citation-date">${fmtDate(c.date)}</div>
+        </div>`).join('');
+
   const endorsementsHtml = w.endorsements.length === 0
     ? `<p style="font-size:.875rem;color:var(--text-muted)">No endorsements yet.</p>`
     : w.endorsements.map(e => `
@@ -1246,6 +1329,7 @@ function viewWordDetail(id) {
     <div class="word-detail-gloss">${esc(w.gloss)}</div>
     <div class="word-detail-badges">
       ${statusBadge(w.status)}
+      ${w.wordType === 'traditional' ? '<span class="badge badge-traditional">Traditional word</span>' : ''}
       ${wordLangs.map(langBadge).join('')}
     </div>
     <div class="status-workflow">${workflowHtml}</div>
@@ -1257,6 +1341,9 @@ function viewWordDetail(id) {
         : ''}
       ${!State.showAltForm
         ? `<button class="btn btn-secondary" data-action="show-alt">+ Propose alternative</button>`
+        : ''}
+      ${!State.showCiteForm
+        ? `<button class="btn btn-secondary" data-action="show-cite">+ Add citation</button>`
         : ''}
       ${canAdvance && nextStatus
         ? `<button class="btn btn-primary" data-action="advance-status"
@@ -1270,6 +1357,7 @@ function viewWordDetail(id) {
 
     ${endorseFormHtml}
     ${altFormHtml}
+    ${citeFormHtml}
 
     <div class="section-card">
       ${hasSpellingVariants ? `<div class="detail-field">
@@ -1284,7 +1372,7 @@ function viewWordDetail(id) {
         </div>
       </div><hr class="divider">` : ''}
       <div class="detail-field">
-        <div class="detail-label">Need — why this word is required</div>
+        <div class="detail-label">${w.wordType === 'traditional' ? 'Traditional usage &amp; context' : 'Need — why this word is required'}</div>
         <div class="detail-value">${w.need ? nl2br(w.need) : '<em class="empty">Not specified</em>'}</div>
       </div>
       <hr class="divider">
@@ -1323,7 +1411,7 @@ function viewWordDetail(id) {
         </div>
       </div>` : ''}
       <div style="margin-top:1rem;font-size:.78rem;color:var(--text-light)">
-        Proposed by ${esc(w.proposedBy || '—')} · Added ${fmtDate(w.createdAt)}
+        ${w.wordType === 'traditional' ? 'Recorded by' : 'Proposed by'} ${esc(w.proposedBy || '—')} · Added ${fmtDate(w.createdAt)}
         ${w.updatedAt !== w.createdAt ? ` · Updated ${fmtDate(w.updatedAt)}` : ''}
       </div>
     </div>
@@ -1340,6 +1428,14 @@ function viewWordDetail(id) {
         <h3>Endorsements (${w.endorsements.length})</h3>
       </div>
       ${endorsementsHtml}
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Citations (${citations.length})</h3>
+        <span style="font-size:.78rem;color:var(--text-muted)">Evidence of usage in the community</span>
+      </div>
+      ${citationsHtml}
     </div>`;
 }
 
@@ -1385,6 +1481,22 @@ function viewWordForm(id) {
         <h3>Core Word Information</h3>
         <div class="form-grid">
           <div class="form-group span-2">
+            <label>Word type <span class="req">*</span></label>
+            <div class="field-hint" style="margin-bottom:.6rem">Is this a new word being developed for modern use, or a traditional word that already exists but needs to be formally recorded?</div>
+            <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+              <label class="checkbox-label">
+                <input type="radio" name="wordType" value="new-word"
+                       id="wt-new" ${(!w || !w.wordType || w.wordType === 'new-word') ? 'checked' : ''}>
+                New word proposal
+              </label>
+              <label class="checkbox-label">
+                <input type="radio" name="wordType" value="traditional"
+                       id="wt-trad" ${(w && w.wordType === 'traditional') ? 'checked' : ''}>
+                Traditional word record
+              </label>
+            </div>
+          </div>
+          <div class="form-group span-2">
             <label>Word / primary spelling <span class="req">*</span></label>
             <input type="text" name="word" value="${val('word')}" required
                    placeholder="e.g. yarraman-gali" autocomplete="off" id="word-primary-input">
@@ -1428,14 +1540,18 @@ function viewWordForm(id) {
             </select>
           </div>
           <div class="form-group">
-            <label>Proposed by</label>
-            <input type="text" name="proposedBy" value="${val('proposedBy')}"
-                   placeholder="Name or group who proposed this word">
+            <label id="proposedby-field-label">${(w && w.wordType === 'traditional') ? 'Recorded by' : 'Proposed by'}</label>
+            <input type="text" name="proposedBy" id="proposedby-input" value="${val('proposedBy')}"
+                   placeholder="${(w && w.wordType === 'traditional')
+                     ? 'Name of informant or person recording this word'
+                     : 'Name or group who proposed this word'}">
           </div>` : `
           <div class="form-group span-2">
-            <label>Proposed by</label>
-            <input type="text" name="proposedBy" value="${val('proposedBy')}"
-                   placeholder="Your name, or the group or gathering where this was proposed">
+            <label id="proposedby-field-label">${(w && w.wordType === 'traditional') ? 'Recorded by' : 'Proposed by'}</label>
+            <input type="text" name="proposedBy" id="proposedby-input" value="${val('proposedBy')}"
+                   placeholder="${(w && w.wordType === 'traditional')
+                     ? 'Name of informant or person recording this word'
+                     : 'Your name, or the group or gathering where this was proposed'}">
           </div>`}
         </div>
       </div>
@@ -1444,10 +1560,14 @@ function viewWordForm(id) {
         <h3>Development Rationale</h3>
         <div class="form-grid">
           <div class="form-group span-2">
-            <label>Need <span class="req">*</span></label>
-            <textarea name="need" required
-              placeholder="Why is this new word required? What gap does it fill? Is it very commonly needed? Can it be explained or substituted using existing traditional language?">${val('need')}</textarea>
-            <div class="field-hint">Describe the communicative need this word addresses and why existing traditional words cannot substitute for it.</div>
+            <label id="need-field-label">${(w && w.wordType === 'traditional') ? 'Traditional usage &amp; context' : 'Need'} <span class="req">*</span></label>
+            <textarea name="need" id="need-textarea" required
+              placeholder="${(w && w.wordType === 'traditional')
+                ? 'How was this word traditionally used? When, by whom, and in what contexts? What did it mean in practice?'
+                : 'Why is this new word required? What gap does it fill? Is it very commonly needed? Can it be explained or substituted using existing traditional language?'}">${val('need')}</textarea>
+            <div class="field-hint" id="need-field-hint">${(w && w.wordType === 'traditional')
+              ? 'Document how the word was used traditionally — the contexts, speakers, and situations in which it was known to occur.'
+              : 'Describe the communicative need this word addresses and why existing traditional words cannot substitute for it.'}</div>
           </div>
           <div class="form-group span-2">
             <label>Origin &amp; Etymology</label>
@@ -1679,6 +1799,7 @@ function render(route) {
   // Reset inline form state on navigation
   State.showEndorseForm = false;
   State.showAltForm     = false;
+  State.showCiteForm    = false;
 
   const section = Router.section();
   nav.querySelectorAll('.nav-link').forEach(a => {
@@ -1719,6 +1840,34 @@ function reRenderDetail(id) {
 // FORM HANDLERS
 // ════════════════════════════════════════════════
 function attachFormHandlers(route) {
+  // Word type radio toggles (adapt Need label/hint/placeholder and Proposed-by label)
+  document.querySelectorAll('[name="wordType"]').forEach(r => {
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      const isTraditional = r.value === 'traditional';
+      const needLabel = document.getElementById('need-field-label');
+      const needHint  = document.getElementById('need-field-hint');
+      const needTa    = document.getElementById('need-textarea');
+      const pbLabel   = document.getElementById('proposedby-field-label');
+      const pbInput   = document.getElementById('proposedby-input');
+      if (needLabel) needLabel.innerHTML = (isTraditional
+        ? 'Traditional usage &amp; context'
+        : 'Need') + ' <span class="req">*</span>';
+      if (needHint) needHint.textContent = isTraditional
+        ? 'Document how the word was used traditionally — the contexts, speakers, and situations in which it was known to occur.'
+        : 'Describe the communicative need this word addresses and why existing traditional words cannot substitute for it.';
+      if (needTa) needTa.placeholder = isTraditional
+        ? 'How was this word traditionally used? When, by whom, and in what contexts? What did it mean in practice?'
+        : 'Why is this new word required? What gap does it fill? Is it very commonly needed? Can it be explained or substituted using existing traditional language?';
+      if (pbLabel) pbLabel.textContent = isTraditional ? 'Recorded by' : 'Proposed by';
+      if (pbInput) pbInput.placeholder = isTraditional
+        ? 'Name of informant or person recording this word'
+        : (pbInput.closest('.form-group')?.parentElement?.classList.contains('form-grid')
+            ? 'Name or group who proposed this word'
+            : 'Your name, or the group or gathering where this was proposed');
+    });
+  });
+
   // Language checkbox toggles (show/hide per-language spelling input)
   document.querySelectorAll('[data-lang-check]').forEach(cb => {
     cb.addEventListener('change', () => {
@@ -1768,6 +1917,7 @@ function attachFormHandlers(route) {
         if (v) spellingVariants[lang] = v;
       });
       const data = {
+        wordType:        fd.get('wordType') || 'new-word',
         word:            fd.get('word').trim(),
         language:        selectedLangs[0],   // primary / backward-compat field
         languages:       selectedLangs,
@@ -1786,7 +1936,7 @@ function attachFormHandlers(route) {
         toast('Word updated.');
         Router.go(`/words/${route.id}`);
       } else {
-        const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], createdAt: now(), updatedAt: now() });
+        const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], citations: [], createdAt: now(), updatedAt: now() });
         toast('Word proposal submitted.');
         Router.go(`/words/${w.id}`);
       }
@@ -1838,6 +1988,28 @@ function attachFormHandlers(route) {
     });
   }
 
+  // Citation form
+  const citeForm = document.getElementById('cite-form');
+  if (citeForm) {
+    citeForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(citeForm);
+      const w  = DB.getWord(route.id);
+      if (!w) return;
+      const citations = [...(w.citations || []), {
+        id:     uuid(),
+        source: fd.get('source').trim(),
+        quote:  (fd.get('quote')  || '').trim(),
+        usedBy: (fd.get('usedBy') || '').trim(),
+        date:   now(),
+      }];
+      DB.updateWord(route.id, { citations });
+      State.showCiteForm = false;
+      toast('Citation recorded.');
+      reRenderDetail(route.id);
+    });
+  }
+
   // Alternative form
   const altForm = document.getElementById('alt-form');
   if (altForm) {
@@ -1879,6 +2051,9 @@ document.getElementById('app').addEventListener('click', e => {
   const flTab = e.target.closest('[data-filter-lang]');
   if (flTab) { State.langFilter = flTab.dataset.filterLang; render({ view: 'word-list' }); return; }
 
+  const ftTab = e.target.closest('[data-filter-type]');
+  if (ftTab) { State.typeFilter = ftTab.dataset.filterType; render({ view: 'word-list' }); return; }
+
   const actionEl = e.target.closest('[data-action]');
   if (!actionEl) return;
   const action = actionEl.dataset.action;
@@ -1888,6 +2063,8 @@ document.getElementById('app').addEventListener('click', e => {
   if (action === 'cancel-endorse') { State.showEndorseForm = false; reRenderDetail(route.id); return; }
   if (action === 'show-alt')       { State.showAltForm = true;      reRenderDetail(route.id); return; }
   if (action === 'cancel-alt')     { State.showAltForm = false;     reRenderDetail(route.id); return; }
+  if (action === 'show-cite')      { State.showCiteForm = true;     reRenderDetail(route.id); return; }
+  if (action === 'cancel-cite')    { State.showCiteForm = false;    reRenderDetail(route.id); return; }
 
   // Advance word status
   if (action === 'advance-status') {
