@@ -137,6 +137,8 @@
     .badge-speaker      { background: #d1ecf1; color: #0a5060 }
     .badge-neutral      { background: var(--surface-2); color: var(--text-muted) }
     .badge-traditional  { background: #f0e6d8; color: #5c3010 }
+    .badge-need-open       { background: #fdf3e0; color: #a05c00 }
+    .badge-need-addressed  { background: #e8f5eb; color: #1e6b2e }
 
     /* ── Cards ── */
     .card {
@@ -736,6 +738,7 @@
   </div>
   <nav class="site-nav" id="site-nav">
     <a href="#/words"      class="nav-link" data-nav="words">Words</a>
+    <a href="#/needs"      class="nav-link" data-nav="needs">Needs</a>
     <a href="#/informants" class="nav-link" data-nav="informants">Informants</a>
     <a href="#/export"     class="nav-link" data-nav="export">Export &amp; Import</a>
   </nav>
@@ -786,18 +789,6 @@ const DB = {
   },
   deleteInformant(id)  { this.saveInformants(this.getInformants().filter(i => i.id !== id)) },
 
-  exportAll() {
-    return { version: 1, exportedAt: now(), words: this.getWords(), informants: this.getInformants() };
-  },
-  importAll(data) {
-    if (Array.isArray(data.words))      this.saveWords(data.words);
-    if (Array.isArray(data.informants)) this.saveInformants(data.informants);
-  },
-  clearAll() {
-    localStorage.removeItem(this.WORDS_KEY);
-    localStorage.removeItem(this.INF_KEY);
-  },
-
   // Write a change and append a HistoryEntry in one atomic call
   updateWordWithHistory(id, patch, actor, actionText, diff) {
     const words = this.getWords();
@@ -810,7 +801,37 @@ const DB = {
     const history = [...(words[i].history || []), entry];
     words[i] = { ...words[i], ...patch, history, updatedAt: now() };
     this.saveWords(words); return words[i];
-  }
+  },
+
+  // ── Needs ──
+  NEEDS_KEY: 'wdd_needs_v1',
+  getNeeds()      { return this._get(this.NEEDS_KEY) },
+  saveNeeds(arr)  { this._set(this.NEEDS_KEY, arr) },
+  getNeed(id)     { return this.getNeeds().find(n => n.id === id) || null },
+  addNeed(need)   {
+    const list = this.getNeeds(); list.push(need); this.saveNeeds(list); return need;
+  },
+  updateNeed(id, patch) {
+    const list = this.getNeeds();
+    const i = list.findIndex(n => n.id === id); if (i === -1) return null;
+    list[i] = { ...list[i], ...patch, updatedAt: now() };
+    this.saveNeeds(list); return list[i];
+  },
+  deleteNeed(id)  { this.saveNeeds(this.getNeeds().filter(n => n.id !== id)) },
+
+  exportAll() {
+    return { version: 1, exportedAt: now(), words: this.getWords(), informants: this.getInformants(), needs: this.getNeeds() };
+  },
+  importAll(data) {
+    if (Array.isArray(data.words))      this.saveWords(data.words);
+    if (Array.isArray(data.informants)) this.saveInformants(data.informants);
+    if (Array.isArray(data.needs))      this.saveNeeds(data.needs);
+  },
+  clearAll() {
+    localStorage.removeItem(this.WORDS_KEY);
+    localStorage.removeItem(this.INF_KEY);
+    localStorage.removeItem(this.NEEDS_KEY);
+  },
 };
 
 // ════════════════════════════════════════════════
@@ -905,6 +926,11 @@ const State = {
   showContribForm: false,
   showSplitForm:   false,
   showMergeForm:   false,
+  // Needs
+  showNeedVoteForm: false,
+  needStatusFilter: 'all',
+  needLangFilter:   'all',
+  needSearch:       '',
 };
 
 // ════════════════════════════════════════════════
@@ -916,10 +942,11 @@ const Router = {
     const parts = hash.split('/').filter(Boolean);
     const v0 = parts[0] || 'words';
     if (v0 === 'words') {
-      if (!parts[1])                  return { view: 'word-list' };
-      if (parts[1] === 'new')         return { view: 'word-form', id: null };
-      if (parts[2] === 'edit')        return { view: 'word-form',    id: parts[1] };
-      if (parts[2] === 'history')     return { view: 'word-history', id: parts[1] };
+      if (!parts[1])                                   return { view: 'word-list' };
+      if (parts[1] === 'new' && parts[2] === 'for')    return { view: 'word-form', id: null, needId: parts[3] || null };
+      if (parts[1] === 'new')                          return { view: 'word-form', id: null };
+      if (parts[2] === 'edit')                         return { view: 'word-form',    id: parts[1] };
+      if (parts[2] === 'history')                      return { view: 'word-history', id: parts[1] };
       return { view: 'word-detail', id: parts[1] };
     }
     if (v0 === 'informants') {
@@ -927,6 +954,12 @@ const Router = {
       if (parts[1] === 'new')         return { view: 'informant-form', id: null };
       if (parts[2] === 'edit')        return { view: 'informant-form', id: parts[1] };
       return { view: 'informant-list' };
+    }
+    if (v0 === 'needs') {
+      if (!parts[1])                  return { view: 'need-list' };
+      if (parts[1] === 'new')         return { view: 'need-form', id: null };
+      if (parts[2] === 'edit')        return { view: 'need-form', id: parts[1] };
+      return { view: 'need-detail', id: parts[1] };
     }
     if (v0 === 'export') return { view: 'export' };
     return { view: 'word-list' };
@@ -1042,6 +1075,36 @@ const SAMPLE = {
         { id: 'h-s3c', actor: 'Elder, Walgett', action: 'Endorsement added by Elder, Walgett', diff: null, timestamp: '2023-09-01T00:00:00Z' },
         { id: 'h-s3d', actor: 'Language Committee', action: 'Status advanced to: In Dictionary', diff: null, timestamp: '2024-01-10T00:00:00Z' }
       ]
+    }
+  ],
+  needs: [
+    {
+      id: 'need-s1',
+      concept: 'a word for computer / laptop',
+      description: 'The community needs a word for "computer" or "laptop". This technology is now central to everyday life — children use computers at school, adults use them for work, and language programs increasingly rely on digital tools. Without a language word, every reference defaults to English, which weakens immersion and creates a gap in the vocabulary of modern life.',
+      languages: ['gamilaraay', 'yuwaalaraay'],
+      submittedBy: 'Language Nest teachers, Walgett 2025',
+      votes: [
+        { name: 'Elder, Lightning Ridge', note: 'Comes up every week in the language nest.', date: '2025-03-01T00:00:00Z' },
+        { name: 'Sam B.', note: '', date: '2025-03-05T00:00:00Z' },
+        { name: 'Lisa K.', note: 'My kids keep asking for this word.', date: '2025-03-10T00:00:00Z' }
+      ],
+      status: 'open',
+      createdAt: '2025-02-15T00:00:00Z',
+      updatedAt: '2025-03-10T00:00:00Z'
+    },
+    {
+      id: 'need-s2',
+      concept: 'a word for internet / the web',
+      description: 'Related to but distinct from the computer need — the community needs a word for the internet itself. This concept is used constantly: "look it up on the internet", "I saw it online", "no internet today". A compound drawing on existing roots for "country", "voice", or "knowledge" could work well and has been discussed informally.',
+      languages: ['gamilaraay', 'yuwaalaraay', 'yuwaaliyaay'],
+      submittedBy: 'Researcher, Tamworth',
+      votes: [
+        { name: 'Community member', note: 'Needed for the digital literacy program.', date: '2025-04-01T00:00:00Z' }
+      ],
+      status: 'open',
+      createdAt: '2025-03-20T00:00:00Z',
+      updatedAt: '2025-04-01T00:00:00Z'
     }
   ]
 };
@@ -1610,6 +1673,7 @@ function viewWordDetail(id) {
       ${statusBadge(w.status)}
       ${w.wordType === 'traditional' ? '<span class="badge badge-traditional">Traditional word</span>' : ''}
       ${wordLangs.map(langBadge).join('')}
+      ${w.needId ? (() => { const ln = DB.getNeed(w.needId); return ln ? `<a href="#/needs/${esc(ln.id)}" style="text-decoration:none"><span class="badge badge-neutral" title="Addresses a recorded community need">💬 Addresses need: ${esc(truncate(ln.concept, 40))}</span></a>` : ''; })() : ''}
     </div>
     <div class="status-workflow">${workflowHtml}</div>
 
@@ -1760,10 +1824,11 @@ function tkLabelFormItem(l, isChk, ctxValue) {
 }
 
 // ── Word Form ──────────────────────────────────
-function viewWordForm(id) {
+function viewWordForm(id, preNeedId = null) {
   const w = id ? DB.getWord(id) : null;
   const title = w ? `Edit: ${w.word}` : 'Propose a New Word';
   const infList = DB.getInformants();
+  const allNeeds = DB.getNeeds();
 
   const val      = (f, def='') => w ? esc(w[f] ?? def) : def;
   const sel      = (f, v) => (w && w[f] === v) ? 'selected' : '';
@@ -1854,6 +1919,19 @@ function viewWordForm(id) {
                      ? 'Name of informant or person recording this word'
                      : 'Your name, or the group or gathering where this was proposed'}">
           </div>`}
+          ${allNeeds.length > 0 ? `
+          <div class="form-group span-2">
+            <label>Addresses a community need</label>
+            <select name="needId">
+              <option value="">— Not linked to a recorded community need —</option>
+              ${allNeeds.map(n => {
+                const selected = (preNeedId && preNeedId === n.id) || (!preNeedId && w?.needId === n.id) ? 'selected' : '';
+                const statusLabel2 = (n.status || 'open') === 'addressed' ? ' [addressed]' : '';
+                return `<option value="${esc(n.id)}" ${selected}>${esc(n.concept)}${statusLabel2}</option>`;
+              }).join('')}
+            </select>
+            <div class="field-hint">Optionally link this word proposal to a recorded community need.</div>
+          </div>` : (preNeedId ? `<input type="hidden" name="needId" value="${esc(preNeedId)}">` : '')}
         </div>
       </div>
 
@@ -2035,10 +2113,277 @@ function viewInformantForm(id) {
     </form>`;
 }
 
+// ── Need List ──────────────────────────────────
+function viewNeedList() {
+  const words = DB.getWords();
+  const all   = DB.getNeeds();
+  const needs = all.filter(n => {
+    if (State.needStatusFilter !== 'all' && (n.status || 'open') !== State.needStatusFilter) return false;
+    if (State.needLangFilter !== 'all' && !(n.languages || []).includes(State.needLangFilter)) return false;
+    if (State.needSearch) {
+      const q = State.needSearch.toLowerCase();
+      if (!n.concept.toLowerCase().includes(q) && !(n.description || '').toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const counts = { open: 0, addressed: 0 };
+  all.forEach(n => { const s = n.status || 'open'; counts[s] = (counts[s] || 0) + 1; });
+
+  const ft = (val, label, count) => `
+    <button class="filter-tab ${State.needStatusFilter === val ? 'active' : ''}"
+            data-filter-need-status="${esc(val)}">
+      ${esc(label)}${count !== undefined ? ` <span style="opacity:0.7">(${count})</span>` : ''}
+    </button>`;
+
+  const fl = (val, label) => `
+    <button class="filter-tab ${State.needLangFilter === val ? 'active' : ''}"
+            data-filter-need-lang="${esc(val)}">
+      ${esc(label)}
+    </button>`;
+
+  const cardsHtml = needs.length === 0
+    ? `<div class="empty-state">
+        <div class="empty-icon">💬</div>
+        <h3>${all.length === 0 ? 'No needs recorded yet' : 'No needs match your filters'}</h3>
+        <p>${all.length === 0
+          ? 'A <em>need</em> is a gap in the vocabulary — a concept the community needs a word for. Submit one to start the conversation.'
+          : 'Try adjusting the filters or search.'}</p>
+        ${all.length === 0 ? '<a href="#/needs/new" class="btn btn-primary">Submit a Need</a>' : ''}
+      </div>`
+    : `<div class="word-grid">${needs.map(n => {
+        const proposalCount = words.filter(w => w.needId === n.id).length;
+        const langs = (n.languages || []).map(l => langBadge(l)).join(' ');
+        const status = n.status || 'open';
+        return `
+          <div class="card card-clickable word-card" data-goto="/needs/${esc(n.id)}">
+            <div class="word-card-top">
+              <div class="word-card-word" style="font-size:1.05rem">${esc(n.concept)}</div>
+              <span class="badge badge-need-${esc(status)}">${status === 'addressed' ? 'Addressed' : 'Open'}</span>
+            </div>
+            <div class="word-card-gloss">${esc(truncate(n.description, 120))}</div>
+            <div class="word-card-meta">
+              ${langs}
+              ${(n.votes || []).length > 0
+                ? `<span class="badge badge-neutral">▲ ${(n.votes||[]).length} vote${(n.votes||[]).length !== 1 ? 's' : ''}</span>`
+                : ''}
+              ${proposalCount > 0
+                ? `<span class="badge badge-neutral">${proposalCount} proposal${proposalCount !== 1 ? 's' : ''}</span>`
+                : ''}
+            </div>
+            <div class="word-card-footer">
+              <span>${esc(n.submittedBy ? `By ${n.submittedBy}` : '')}</span>
+              <span>${fmtDate(n.createdAt)}</span>
+            </div>
+          </div>`;
+      }).join('')}</div>`;
+
+  return `
+    <div class="page-header">
+      <h2>Community Needs</h2>
+      <a href="#/needs/new" class="btn btn-primary">+ Submit a Need</a>
+    </div>
+    <p style="font-size:.875rem;color:var(--text-muted);margin-bottom:1rem;line-height:1.6">
+      A <strong>need</strong> records a gap in the vocabulary — a concept the community needs a word for.
+      Vote on needs to show which gaps are most important, then propose a word to address them.
+    </p>
+    <div class="filters">
+      <div class="filter-tabs">
+        ${ft('all',        'All',       all.length)}
+        ${ft('open',       'Open',      counts.open)}
+        ${ft('addressed',  'Addressed', counts.addressed)}
+      </div>
+      <div class="filter-sep"></div>
+      <div class="filter-tabs">
+        ${fl('all',          'All languages')}
+        ${fl('gamilaraay',   'Gamilaraay')}
+        ${fl('yuwaalaraay',  'Yuwaalaraay')}
+        ${fl('yuwaaliyaay',  'Yuwaaliyaay')}
+      </div>
+      <div class="filter-sep"></div>
+      <input type="text" class="search-input" placeholder="Search needs…"
+             id="need-search" value="${esc(State.needSearch)}" autocomplete="off">
+    </div>
+    ${cardsHtml}`;
+}
+
+// ── Need Detail ────────────────────────────────
+function viewNeedDetail(id) {
+  const n = DB.getNeed(id);
+  if (!n) return `<a href="#/needs" class="back-link">← Needs</a><p>Need not found.</p>`;
+
+  const words = DB.getWords();
+  const proposals = words.filter(w => w.needId === id);
+  const votes  = n.votes || [];
+  const status = n.status || 'open';
+  const langs  = (n.languages || []).map(l => langBadge(l)).join(' ');
+
+  const voteFormHtml = State.showNeedVoteForm ? `
+    <div class="inline-form" id="need-vote-form-wrap">
+      <h4>Vote for this need</h4>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:.875rem;line-height:1.6">
+        Show your support for developing a word for this concept.
+      </p>
+      <form id="need-vote-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Your name <span class="req">*</span></label>
+            <input type="text" name="name" required placeholder="Your name or community">
+          </div>
+          <div class="form-group">
+            <label>Note <span style="font-weight:400;font-size:.75rem;color:var(--text-muted)">(optional)</span></label>
+            <input type="text" name="note" placeholder="Why is this word important to you?">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-success btn-sm">Add Vote</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-need-vote">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
+  const votesHtml = votes.length === 0 && !State.showNeedVoteForm
+    ? `<p style="color:var(--text-muted);font-size:.875rem">No votes yet. Be the first to show support for this need.</p>`
+    : votes.map(v => `
+        <div style="display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--border)">
+          <div class="contrib-avatar">${initials(v.name)}</div>
+          <div>
+            <div style="font-weight:600;font-size:.9rem">${esc(v.name)}</div>
+            ${v.note ? `<div style="font-size:.875rem;color:var(--text-muted);margin-top:.2rem">${esc(v.note)}</div>` : ''}
+            <div style="font-size:.78rem;color:var(--text-light);margin-top:.25rem">${fmtDate(v.date)}</div>
+          </div>
+        </div>`).join('');
+
+  const proposalsHtml = proposals.length === 0
+    ? `<p style="color:var(--text-muted);font-size:.875rem">No word proposals yet for this need.
+        <a href="#/words/new/for/${esc(id)}" style="color:var(--primary)">Be the first to propose a word →</a></p>`
+    : proposals.map(w => `
+        <a href="#/words/${esc(w.id)}" style="text-decoration:none">
+          <div class="card" style="padding:.875rem 1rem;margin-bottom:.6rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem">
+            <div>
+              <span style="font-weight:700;font-style:italic;color:var(--primary);font-size:1.05rem">${esc(w.word)}</span>
+              <span style="color:var(--text-muted);font-size:.875rem;margin-left:.5rem">${esc(w.gloss)}</span>
+            </div>
+            <div style="display:flex;gap:.4rem;align-items:center;flex-shrink:0">
+              ${getLanguages(w).map(langBadge).join('')}
+              ${statusBadge(w.status)}
+            </div>
+          </div>
+        </a>`).join('');
+
+  return `
+    <a href="#/needs" class="back-link">← All needs</a>
+
+    <div style="margin-bottom:1.25rem">
+      <div style="display:flex;align-items:flex-start;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem">
+        <h2 style="font-size:1.7rem;font-weight:800;color:var(--primary);line-height:1.2">${esc(n.concept)}</h2>
+        <span class="badge badge-need-${esc(status)}" style="margin-top:.3rem">${status === 'addressed' ? 'Addressed' : 'Open'}</span>
+      </div>
+      <div class="word-detail-badges">${langs}</div>
+    </div>
+
+    <div class="word-detail-actions">
+      ${!State.showNeedVoteForm
+        ? `<button class="btn btn-success" data-action="show-need-vote-form">▲ Vote for this need</button>` : ''}
+      <a href="#/needs/${esc(id)}/edit" class="btn btn-secondary">Edit</a>
+      ${status === 'open'
+        ? `<button class="btn btn-secondary" data-action="need-mark-addressed" data-need-id="${esc(id)}">Mark as Addressed</button>`
+        : `<button class="btn btn-secondary" data-action="need-reopen" data-need-id="${esc(id)}">Reopen</button>`}
+      ${proposals.length === 0
+        ? `<a href="#/words/new/for/${esc(id)}" class="btn btn-primary">+ Propose a word</a>`
+        : `<a href="#/words/new/for/${esc(id)}" class="btn btn-secondary">+ Propose another word</a>`}
+      <button class="btn btn-ghost" data-action="delete-need" data-need-id="${esc(id)}"
+              style="color:var(--danger);margin-left:auto">Delete</button>
+    </div>
+
+    ${voteFormHtml}
+
+    <div class="section-card">
+      <div class="section-card-header"><h3>About this need</h3></div>
+      ${n.description ? `<p style="line-height:1.7">${nl2br(n.description)}</p>` : '<p style="color:var(--text-muted);font-size:.875rem">No description provided.</p>'}
+      <div style="margin-top:1rem;font-size:.82rem;color:var(--text-muted)">
+        ${n.submittedBy ? `Submitted by <strong>${esc(n.submittedBy)}</strong> · ` : ''}${fmtDate(n.createdAt)}
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Votes (${votes.length})</h3>
+        ${!State.showNeedVoteForm
+          ? `<button class="btn btn-success btn-sm" data-action="show-need-vote-form">▲ Add Vote</button>` : ''}
+      </div>
+      ${votesHtml}
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Word proposals (${proposals.length})</h3>
+        <a href="#/words/new/for/${esc(id)}" class="btn btn-primary btn-sm">+ Propose a word</a>
+      </div>
+      ${proposalsHtml}
+    </div>`;
+}
+
+// ── Need Form ──────────────────────────────────
+function viewNeedForm(id) {
+  const n = id ? DB.getNeed(id) : null;
+  const title = n ? `Edit: ${n.concept}` : 'Submit a Community Need';
+  const val = (f, def='') => n ? esc(n[f] ?? def) : def;
+  const effLangs = n?.languages || [];
+
+  return `
+    <a href="${n ? `#/needs/${esc(id)}` : '#/needs'}" class="back-link">← Back</a>
+    <div class="page-header"><h2>${title}</h2></div>
+
+    <form id="need-form">
+      <div class="form-section">
+        <h3>What word is needed?</h3>
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label>Concept <span class="req">*</span></label>
+            <input type="text" name="concept" value="${val('concept')}" required
+                   placeholder="e.g. a word for 'computer', or 'to send a text message'"
+                   autocomplete="off">
+            <div class="field-hint">A short phrase identifying the concept that needs a word in the language.</div>
+          </div>
+          <div class="form-group span-2">
+            <label>Why is this word needed? <span class="req">*</span></label>
+            <textarea name="description" required
+              placeholder="Describe the communicative need. How often is this concept needed? What situations arise without a language word? What do speakers currently do instead?">${val('description')}</textarea>
+            <div class="field-hint">The more context you provide, the easier it is for the community to understand and prioritise this need.</div>
+          </div>
+          <div class="form-group span-2">
+            <label>Language(s) <span class="req">*</span></label>
+            <div class="field-hint" style="margin-bottom:.6rem">Which language or languages need a word for this concept?</div>
+            <div style="display:flex;gap:1.25rem;flex-wrap:wrap">
+              ${[['gamilaraay','Gamilaraay'],['yuwaalaraay','Yuwaalaraay'],['yuwaaliyaay','Yuwaaliyaay']].map(([code, label]) => `
+                <label class="checkbox-label">
+                  <input type="checkbox" name="languages" value="${code}" ${effLangs.includes(code) ? 'checked' : ''}>
+                  <span class="badge badge-${code}">${label}</span>
+                </label>`).join('')}
+            </div>
+          </div>
+          <div class="form-group span-2">
+            <label>Submitted by</label>
+            <input type="text" name="submittedBy" value="${val('submittedBy')}"
+                   placeholder="Your name, or the group or gathering that identified this need">
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">${n ? 'Save Changes' : 'Submit Need'}</button>
+        <a href="${n ? `#/needs/${esc(id)}` : '#/needs'}" class="btn btn-secondary">Cancel</a>
+        ${n ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
+                       data-action="delete-need" data-need-id="${esc(id)}">Delete need</button>` : ''}
+      </div>
+    </form>`;
+}
+
 // ── Export & Import ────────────────────────────
 function viewExport() {
   const words = DB.getWords();
   const infs  = DB.getInformants();
+  const needs = DB.getNeeds();
   const counts = { proposed: 0, endorsed: 0, 'in-dictionary': 0 };
   words.forEach(w => counts[w.status] = (counts[w.status] || 0) + 1);
 
@@ -2055,6 +2400,7 @@ function viewExport() {
       <div class="stat-item"><span class="stat-value">${counts.endorsed}</span> endorsed</div>
       <div class="stat-item"><span class="stat-value">${counts['in-dictionary']}</span> in dictionary</div>
       <div class="stat-item"><span class="stat-value">${infs.length}</span> informants</div>
+      <div class="stat-item"><span class="stat-value">${needs.length}</span> needs</div>
       <div class="stat-item" style="margin-left:auto">
         ~<span class="stat-value">${storageKb}</span> KB stored
       </div>
@@ -2149,12 +2495,13 @@ function render(route) {
   const nav = document.getElementById('site-nav');
 
   // Reset inline form state on navigation
-  State.showEndorseForm = false;
-  State.showAltForm     = false;
-  State.showCiteForm    = false;
-  State.showContribForm = false;
-  State.showSplitForm   = false;
-  State.showMergeForm   = false;
+  State.showEndorseForm  = false;
+  State.showAltForm      = false;
+  State.showCiteForm     = false;
+  State.showContribForm  = false;
+  State.showSplitForm    = false;
+  State.showMergeForm    = false;
+  State.showNeedVoteForm = false;
 
   const section = Router.section();
   nav.querySelectorAll('.nav-link').forEach(a => {
@@ -2162,13 +2509,16 @@ function render(route) {
   });
 
   switch (route.view) {
-    case 'word-list':      app.innerHTML = viewWordList();             break;
-    case 'word-detail':    app.innerHTML = viewWordDetail(route.id);  break;
-    case 'word-history':   app.innerHTML = viewWordHistory(route.id); break;
-    case 'word-form':      app.innerHTML = viewWordForm(route.id);    break;
-    case 'informant-list': app.innerHTML = viewInformantList();      break;
-    case 'informant-form': app.innerHTML = viewInformantForm(route.id); break;
-    case 'export':         app.innerHTML = viewExport();             break;
+    case 'word-list':      app.innerHTML = viewWordList();                          break;
+    case 'word-detail':    app.innerHTML = viewWordDetail(route.id);               break;
+    case 'word-history':   app.innerHTML = viewWordHistory(route.id);              break;
+    case 'word-form':      app.innerHTML = viewWordForm(route.id, route.needId);   break;
+    case 'informant-list': app.innerHTML = viewInformantList();                    break;
+    case 'informant-form': app.innerHTML = viewInformantForm(route.id);            break;
+    case 'need-list':      app.innerHTML = viewNeedList();                         break;
+    case 'need-detail':    app.innerHTML = viewNeedDetail(route.id);               break;
+    case 'need-form':      app.innerHTML = viewNeedForm(route.id);                 break;
+    case 'export':         app.innerHTML = viewExport();                           break;
     default:               app.innerHTML = viewWordList();
   }
 
@@ -2184,12 +2534,27 @@ function render(route) {
         && (document.getElementById('app').innerHTML = viewWordList(), attachFormHandlers(route));
     });
   }
+  // Re-focus search if on need list
+  if (route.view === 'need-list') {
+    const s = document.getElementById('need-search');
+    if (s) s.addEventListener('input', e => {
+      State.needSearch = e.target.value;
+      document.querySelector('.word-grid,div.empty-state')
+        && (document.getElementById('app').innerHTML = viewNeedList(), attachFormHandlers(route));
+    });
+  }
 }
 
 function reRenderDetail(id) {
   const app  = document.getElementById('app');
   app.innerHTML = viewWordDetail(id);
   attachFormHandlers({ view: 'word-detail', id });
+}
+
+function reRenderNeedDetail(id) {
+  const app  = document.getElementById('app');
+  app.innerHTML = viewNeedDetail(id);
+  attachFormHandlers({ view: 'need-detail', id });
 }
 
 // ════════════════════════════════════════════════
@@ -2286,6 +2651,7 @@ function attachFormHandlers(route) {
         status:          fd.get('status') || 'proposed',
         informantIds:    infIds,
         tags,
+        needId:          (fd.get('needId') || '').trim() || null,
       };
       const actor = (fd.get('historyActor') || '').trim() || 'Anonymous';
       if (route.id) {
@@ -2336,6 +2702,54 @@ function attachFormHandlers(route) {
         toast('Informant added.');
       }
       Router.go('/informants');
+    });
+  }
+
+  // Need form
+  const needForm = document.getElementById('need-form');
+  if (needForm) {
+    needForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(needForm);
+      const selectedLangs = fd.getAll('languages');
+      if (selectedLangs.length === 0) {
+        alert('Please select at least one language.');
+        return;
+      }
+      const data = {
+        concept:     fd.get('concept').trim(),
+        description: (fd.get('description') || '').trim(),
+        languages:   selectedLangs,
+        submittedBy: (fd.get('submittedBy') || '').trim(),
+      };
+      if (route.id) {
+        DB.updateNeed(route.id, data);
+        toast('Need updated.');
+        Router.go(`/needs/${route.id}`);
+      } else {
+        const n = DB.addNeed({ id: uuid(), ...data, votes: [], status: 'open', createdAt: now(), updatedAt: now() });
+        toast('Need submitted.');
+        Router.go(`/needs/${n.id}`);
+      }
+    });
+  }
+
+  // Need vote form
+  const needVoteForm = document.getElementById('need-vote-form');
+  if (needVoteForm) {
+    needVoteForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd   = new FormData(needVoteForm);
+      const name = fd.get('name').trim();
+      if (!name) return;
+      const note = (fd.get('note') || '').trim();
+      const n = DB.getNeed(route.id);
+      if (!n) return;
+      const votes = [...(n.votes || []), { name, note, date: now() }];
+      DB.updateNeed(route.id, { votes });
+      toast('Vote recorded. Thank you!');
+      State.showNeedVoteForm = false;
+      reRenderNeedDetail(route.id);
     });
   }
 
@@ -2531,11 +2945,17 @@ document.getElementById('app').addEventListener('click', e => {
   const ftTab = e.target.closest('[data-filter-type]');
   if (ftTab) { State.typeFilter = ftTab.dataset.filterType; render({ view: 'word-list' }); return; }
 
+  const fnTab = e.target.closest('[data-filter-need-status]');
+  if (fnTab) { State.needStatusFilter = fnTab.dataset.filterNeedStatus; render({ view: 'need-list' }); return; }
+
+  const fnlTab = e.target.closest('[data-filter-need-lang]');
+  if (fnlTab) { State.needLangFilter = fnlTab.dataset.filterNeedLang; render({ view: 'need-list' }); return; }
+
   const actionEl = e.target.closest('[data-action]');
   if (!actionEl) return;
   const action = actionEl.dataset.action;
 
-  // Show/cancel inline forms
+  // Show/cancel inline forms — words
   if (action === 'show-endorse')   { State.showEndorseForm = true;  reRenderDetail(route.id); return; }
   if (action === 'cancel-endorse') { State.showEndorseForm = false; reRenderDetail(route.id); return; }
   if (action === 'show-alt')       { State.showAltForm = true;      reRenderDetail(route.id); return; }
@@ -2548,6 +2968,41 @@ document.getElementById('app').addEventListener('click', e => {
   if (action === 'cancel-split')   { State.showSplitForm = false;   reRenderDetail(route.id); return; }
   if (action === 'show-merge')     { State.showMergeForm = true;    reRenderDetail(route.id); return; }
   if (action === 'cancel-merge')   { State.showMergeForm = false;   reRenderDetail(route.id); return; }
+
+  // Show/cancel inline forms — needs
+  if (action === 'show-need-vote-form')   { State.showNeedVoteForm = true;  reRenderNeedDetail(route.id); return; }
+  if (action === 'cancel-need-vote')      { State.showNeedVoteForm = false; reRenderNeedDetail(route.id); return; }
+
+  // Need: mark addressed / reopen
+  if (action === 'need-mark-addressed') {
+    const nid = actionEl.dataset.needId;
+    if (confirm('Mark this need as addressed?')) {
+      DB.updateNeed(nid, { status: 'addressed' });
+      toast('Need marked as addressed.');
+      reRenderNeedDetail(nid);
+    }
+    return;
+  }
+  if (action === 'need-reopen') {
+    const nid = actionEl.dataset.needId;
+    if (confirm('Reopen this need?')) {
+      DB.updateNeed(nid, { status: 'open' });
+      toast('Need reopened.');
+      reRenderNeedDetail(nid);
+    }
+    return;
+  }
+
+  // Need: delete
+  if (action === 'delete-need') {
+    const nid = actionEl.dataset.needId;
+    if (confirm('Delete this need permanently?')) {
+      DB.deleteNeed(nid);
+      toast('Need deleted.');
+      Router.go('/needs');
+    }
+    return;
+  }
 
   // Advance word status
   if (action === 'advance-status') {
@@ -2663,7 +3118,7 @@ document.getElementById('app').addEventListener('click', e => {
 
   // Clear all
   if (action === 'clear-all') {
-    if (confirm('Delete ALL words and informants permanently? This cannot be undone.')) {
+    if (confirm('Delete ALL words, informants and needs permanently? This cannot be undone.')) {
       DB.clearAll();
       toast('All data cleared.');
       render(Router.parse());
@@ -2683,7 +3138,7 @@ document.getElementById('app').addEventListener('change', e => {
         const data = JSON.parse(ev.target.result);
         if (!data.words && !data.informants) throw new Error('Unrecognised format');
         DB.importAll(data);
-        toast(`Imported ${(data.words||[]).length} words, ${(data.informants||[]).length} informants.`);
+        toast(`Imported ${(data.words||[]).length} words, ${(data.informants||[]).length} informants, ${(data.needs||[]).length} needs.`);
         render(Router.parse());
       } catch (err) {
         alert('Could not read file: ' + err.message);
