@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Development Database — Gamilaraay · Yuwaalaraay · Yuwaaliyaay</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }
+
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --surface-2: #f3ede3;
+      --border: #ddd5c8;
+      --border-strong: #b8a898;
+      --primary: #7b3f00;
+      --primary-hover: #9a5010;
+      --secondary: #2d5a27;
+      --accent: #c8860a;
+      --text: #1c1710;
+      --text-muted: #6b5f52;
+      --text-light: #9a8f84;
+      --danger: #b52828;
+
+      --status-proposed-fg: #a05c00;
+      --status-proposed-bg: #fdf3e0;
+      --status-endorsed-fg: #1e6b2e;
+      --status-endorsed-bg: #e8f5eb;
+      --status-dictionary-fg: #1a4a8a;
+      --status-dictionary-bg: #e8eef8;
+
+      --radius: 8px;
+      --radius-sm: 5px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.09), 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 8px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .site-header {
+      background: var(--primary);
+      color: white;
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .site-title { padding: 0.875rem 0; flex-shrink: 0 }
+    .site-title h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.01em }
+    .site-title p  { font-size: 0.72rem; opacity: 0.75; margin-top: 0.1rem }
+    .site-nav { display: flex; gap: 0.2rem; flex-wrap: wrap }
+    .nav-link {
+      color: rgba(255,255,255,0.75);
+      text-decoration: none;
+      padding: 0.45rem 0.875rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.12s;
+    }
+    .nav-link:hover  { color: white; background: rgba(255,255,255,0.15) }
+    .nav-link.active { color: white; background: rgba(255,255,255,0.22) }
+
+    /* ── Layout ── */
+    .main { max-width: 980px; margin: 0 auto; padding: 1.5rem }
+
+    /* ── Page header ── */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .page-header h2 { font-size: 1.45rem; font-weight: 700 }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.5rem 1rem;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.12s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .btn-primary  { background: var(--primary);   color: white; border-color: var(--primary) }
+    .btn-primary:hover  { background: var(--primary-hover); border-color: var(--primary-hover) }
+    .btn-secondary { background: white; color: var(--text); border-color: var(--border-strong) }
+    .btn-secondary:hover { background: var(--surface-2) }
+    .btn-success  { background: var(--secondary); color: white; border-color: var(--secondary) }
+    .btn-success:hover  { background: #246320 }
+    .btn-danger   { background: var(--danger); color: white; border-color: var(--danger) }
+    .btn-danger:hover   { background: #921f1f }
+    .btn-ghost    { background: transparent; color: var(--primary); border-color: transparent }
+    .btn-ghost:hover    { background: var(--surface-2) }
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.8rem }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .badge-proposed    { background: var(--status-proposed-bg);    color: var(--status-proposed-fg) }
+    .badge-endorsed    { background: var(--status-endorsed-bg);    color: var(--status-endorsed-fg) }
+    .badge-in-dictionary { background: var(--status-dictionary-bg); color: var(--status-dictionary-fg) }
+    .badge-gamilaraay  { background: #fdf0e8; color: #7b3f00 }
+    .badge-yuwaalaraay { background: #eaf3e9; color: #2d5a27 }
+    .badge-yuwaaliyaay { background: #f3eaf9; color: #5a2d7a }
+    .badge-authority   { background: #fff3cd; color: #7a5500 }
+    .badge-speaker     { background: #d1ecf1; color: #0a5060 }
+    .badge-neutral     { background: var(--surface-2); color: var(--text-muted) }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .card-clickable { cursor: pointer; transition: all 0.12s }
+    .card-clickable:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    /* ── Filters ── */
+    .filters {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.875rem 1rem;
+      margin-bottom: 1rem;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-tabs { display: flex; gap: 0.25rem; flex-wrap: wrap }
+    .filter-tab {
+      padding: 0.28rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: white;
+      color: var(--text-muted);
+      transition: all 0.12s;
+      font-family: inherit;
+    }
+    .filter-tab:hover  { border-color: var(--border-strong); color: var(--text) }
+    .filter-tab.active { background: var(--primary); color: white; border-color: var(--primary) }
+    .filter-sep { width: 1px; background: var(--border); align-self: stretch; margin: 0.1rem 0 }
+    .search-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 0.38rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      background: white;
+      font-family: inherit;
+    }
+    .search-input:focus { outline: none; border-color: var(--primary) }
+    select.filter-select {
+      padding: 0.38rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      background: white;
+      font-family: inherit;
+    }
+    select.filter-select:focus { outline: none; border-color: var(--primary) }
+
+    /* ── Word grid ── */
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+    .word-card { padding: 1.25rem }
+    .word-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+    }
+    .word-card-word {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--primary);
+      font-style: italic;
+      line-height: 1.2;
+    }
+    .word-card-gloss {
+      font-size: 0.925rem;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+    .word-card-meta { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center }
+    .word-card-footer {
+      margin-top: 0.875rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .endorse-count { display: flex; align-items: center; gap: 0.3rem }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-muted);
+    }
+    .empty-icon { font-size: 2.8rem; margin-bottom: 1rem }
+    .empty-state h3 { font-size: 1.15rem; font-weight: 600; margin-bottom: 0.4rem; color: var(--text) }
+    .empty-state p  { max-width: 400px; margin: 0 auto 1.5rem; font-size: 0.9rem }
+
+    /* ── Word detail ── */
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      margin-bottom: 1.25rem;
+    }
+    .back-link:hover { text-decoration: underline }
+    .word-detail-word {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: var(--primary);
+      font-style: italic;
+      line-height: 1.15;
+    }
+    .word-detail-gloss {
+      font-size: 1.2rem;
+      color: var(--text);
+      margin: 0.4rem 0 0.75rem;
+    }
+    .word-detail-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem }
+    .word-detail-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.75rem }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .section-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-card-header h3 { font-size: 1rem; font-weight: 600 }
+
+    .detail-field { margin-bottom: 1.25rem }
+    .detail-field:last-child { margin-bottom: 0 }
+    .detail-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 0.3rem;
+    }
+    .detail-value { font-size: 0.925rem; line-height: 1.7; color: var(--text) }
+    .detail-value.empty { color: var(--text-light); font-style: italic }
+
+    /* ── Alternatives ── */
+    .alt-item {
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 0.75rem;
+      background: var(--bg);
+    }
+    .alt-item:last-child { margin-bottom: 0 }
+    .alt-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem }
+    .alt-word { font-size: 1.2rem; font-weight: 700; font-style: italic; color: var(--primary) }
+    .alt-notes { font-size: 0.875rem; color: var(--text-muted); margin-top: 0.3rem; line-height: 1.6 }
+    .alt-meta {
+      font-size: 0.78rem;
+      color: var(--text-light);
+      margin-top: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .alt-endorse-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.1rem 0.5rem;
+    }
+
+    /* ── Endorsements ── */
+    .endorsement-item {
+      display: flex;
+      gap: 0.875rem;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .endorsement-item:last-child { border-bottom: none }
+    .endorsement-avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.8rem;
+      color: var(--primary);
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .endorsement-body   { flex: 1 }
+    .endorsement-name   { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem }
+    .endorsement-note   { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem; line-height: 1.6 }
+    .endorsement-date   { font-size: 0.75rem; color: var(--text-light); margin-top: 0.2rem }
+
+    /* ── Inline forms ── */
+    .inline-form {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .inline-form h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.875rem }
+    .inline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem }
+    @media (max-width: 540px) { .inline-grid { grid-template-columns: 1fr } }
+
+    /* ── Forms ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr } }
+    .form-group { display: flex; flex-direction: column; gap: 0.35rem }
+    .form-group.span-2 { grid-column: 1 / -1 }
+
+    label { font-size: 0.875rem; font-weight: 500; color: var(--text); cursor: default }
+    label .req { color: var(--danger) }
+    .field-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem }
+
+    input[type=text], input[type=email], textarea, select {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-family: inherit;
+      background: white;
+      color: var(--text);
+      width: 100%;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    input[type=text]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(123,63,0,0.1);
+    }
+    textarea { resize: vertical; min-height: 82px; line-height: 1.6 }
+
+    .form-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .form-section h3 {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .form-actions {
+      display: flex;
+      gap: 0.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    /* ── Checkbox group ── */
+    .checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem }
+    @media (max-width: 480px) { .checkbox-grid { grid-template-columns: 1fr } }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: var(--text);
+    }
+    input[type=checkbox] { width: 14px; height: 14px; cursor: pointer; flex-shrink: 0 }
+
+    /* ── Status workflow indicator ── */
+    .status-workflow {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .workflow-step { display: flex; align-items: center; gap: 0.25rem }
+    .workflow-step.active { font-weight: 600; color: var(--text) }
+    .workflow-arrow { color: var(--border-strong) }
+
+    /* ── Informants ── */
+    .informant-list { display: flex; flex-direction: column; gap: 0.75rem }
+    .informant-card { padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem }
+    .informant-avatar {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 1rem;
+      color: var(--primary);
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .informant-info { flex: 1 }
+    .informant-name { font-weight: 600; font-size: 0.95rem }
+    .informant-sub  { font-size: 0.82rem; color: var(--text-muted) }
+    .informant-actions { display: flex; gap: 0.4rem }
+
+    /* ── Export page ── */
+    .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem }
+    @media (max-width: 560px) { .export-grid { grid-template-columns: 1fr } }
+    .export-card { padding: 1.5rem }
+    .export-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem }
+    .export-card p  { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.6 }
+
+    .danger-zone {
+      border: 1px solid #f5c2c2;
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      background: #fff8f8;
+    }
+    .danger-zone h3 { color: var(--danger); margin-bottom: 0.4rem; font-size: 0.95rem }
+    .danger-zone p  { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.6 }
+
+    .stats-bar {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.875rem 1.25rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .stat-item { display: flex; align-items: center; gap: 0.4rem }
+    .stat-value { font-weight: 700; color: var(--text); font-size: 1.05rem }
+
+    /* ── Tags ── */
+    .tags-list { display: flex; gap: 0.35rem; flex-wrap: wrap }
+    .tag {
+      display: inline-flex; align-items: center;
+      padding: 0.18rem 0.55rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1c1710;
+      color: white;
+      padding: 0.7rem 1.2rem;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      z-index: 9999;
+      max-width: 320px;
+      box-shadow: var(--shadow-md);
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(0.75rem); opacity: 0 }
+      to   { transform: translateY(0);       opacity: 1 }
+    }
+
+    /* ── Misc ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0 }
+    .text-muted { color: var(--text-muted) }
+    .mono { font-family: 'Courier New', monospace; font-size: 0.85em }
+    @media (max-width: 640px) {
+      .main { padding: 1rem }
+      .word-detail-word { font-size: 1.9rem }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="site-title">
+    <h1>Word Development Database</h1>
+    <p>Gamilaraay · Yuwaalaraay · Yuwaaliyaay</p>
+  </div>
+  <nav class="site-nav" id="site-nav">
+    <a href="#/words"      class="nav-link" data-nav="words">Words</a>
+    <a href="#/informants" class="nav-link" data-nav="informants">Informants</a>
+    <a href="#/export"     class="nav-link" data-nav="export">Export &amp; Import</a>
+  </nav>
+</header>
+
+<main class="main" id="app"></main>
+
+<script>
+'use strict';
+
+// ════════════════════════════════════════════════
+// STORAGE
+// ════════════════════════════════════════════════
+const DB = {
+  WORDS_KEY: 'wdd_words_v1',
+  INF_KEY:   'wdd_informants_v1',
+
+  _get(key)       { try { return JSON.parse(localStorage.getItem(key) || '[]') } catch { return [] } },
+  _set(key, val)  { localStorage.setItem(key, JSON.stringify(val)) },
+
+  getWords()      { return this._get(this.WORDS_KEY) },
+  saveWords(arr)  { this._set(this.WORDS_KEY, arr) },
+  getWord(id)     { return this.getWords().find(w => w.id === id) || null },
+
+  addWord(word)   {
+    const words = this.getWords(); words.push(word); this.saveWords(words); return word;
+  },
+  updateWord(id, patch) {
+    const words = this.getWords();
+    const i = words.findIndex(w => w.id === id); if (i === -1) return null;
+    words[i] = { ...words[i], ...patch, updatedAt: now() };
+    this.saveWords(words); return words[i];
+  },
+  deleteWord(id)  { this.saveWords(this.getWords().filter(w => w.id !== id)) },
+
+  getInformants()      { return this._get(this.INF_KEY) },
+  saveInformants(arr)  { this._set(this.INF_KEY, arr) },
+  getInformant(id)     { return this.getInformants().find(i => i.id === id) || null },
+
+  addInformant(inf)    {
+    const list = this.getInformants(); list.push(inf); this.saveInformants(list); return inf;
+  },
+  updateInformant(id, patch) {
+    const list = this.getInformants();
+    const i = list.findIndex(x => x.id === id); if (i === -1) return null;
+    list[i] = { ...list[i], ...patch };
+    this.saveInformants(list); return list[i];
+  },
+  deleteInformant(id)  { this.saveInformants(this.getInformants().filter(i => i.id !== id)) },
+
+  exportAll() {
+    return { version: 1, exportedAt: now(), words: this.getWords(), informants: this.getInformants() };
+  },
+  importAll(data) {
+    if (Array.isArray(data.words))      this.saveWords(data.words);
+    if (Array.isArray(data.informants)) this.saveInformants(data.informants);
+  },
+  clearAll() {
+    localStorage.removeItem(this.WORDS_KEY);
+    localStorage.removeItem(this.INF_KEY);
+  }
+};
+
+// ════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+function now()  { return new Date().toISOString() }
+function fmtDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function nl2br(s) { return esc(s).replace(/\n/g, '<br>') }
+function initials(name) {
+  return (name || '?').trim().split(/\s+/).slice(0,2).map(w => w[0].toUpperCase()).join('');
+}
+function statusLabel(s) {
+  return { proposed: 'Proposed', endorsed: 'Endorsed', 'in-dictionary': 'In Dictionary' }[s] || s;
+}
+function langLabel(l) {
+  return { gamilaraay: 'Gamilaraay', yuwaalaraay: 'Yuwaalaraay', yuwaaliyaay: 'Yuwaaliyaay' }[l] || l;
+}
+function statusBadge(s) {
+  return `<span class="badge badge-${esc(s)}">${statusLabel(s)}</span>`;
+}
+function langBadge(l) {
+  return `<span class="badge badge-${esc(l)}">${langLabel(l)}</span>`;
+}
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+// ════════════════════════════════════════════════
+// STATE  (in-memory, resets on page load)
+// ════════════════════════════════════════════════
+const State = {
+  statusFilter: 'all',
+  langFilter:   'all',
+  search:       '',
+  showEndorseForm: false,
+  showAltForm:     false,
+};
+
+// ════════════════════════════════════════════════
+// ROUTER
+// ════════════════════════════════════════════════
+const Router = {
+  parse() {
+    const hash = (location.hash || '#/words').slice(1);
+    const parts = hash.split('/').filter(Boolean);
+    const v0 = parts[0] || 'words';
+    if (v0 === 'words') {
+      if (!parts[1])                  return { view: 'word-list' };
+      if (parts[1] === 'new')         return { view: 'word-form', id: null };
+      if (parts[2] === 'edit')        return { view: 'word-form', id: parts[1] };
+      return { view: 'word-detail', id: parts[1] };
+    }
+    if (v0 === 'informants') {
+      if (!parts[1])                  return { view: 'informant-list' };
+      if (parts[1] === 'new')         return { view: 'informant-form', id: null };
+      if (parts[2] === 'edit')        return { view: 'informant-form', id: parts[1] };
+      return { view: 'informant-list' };
+    }
+    if (v0 === 'export') return { view: 'export' };
+    return { view: 'word-list' };
+  },
+  go(path) { location.hash = path },
+  section() {
+    const hash = (location.hash || '#/words').slice(1);
+    return hash.split('/').filter(Boolean)[0] || 'words';
+  }
+};
+
+// ════════════════════════════════════════════════
+// SAMPLE DATA
+// ════════════════════════════════════════════════
+const SAMPLE = {
+  informants: [
+    { id: 'inf-s1', name: 'Uncle Arthur Dodd',  community: 'Walgett',           role: 'Elder, Language Authority', notes: 'Recorded extensively from the 1960s–80s. Deep knowledge of traditional usage patterns and ceremonial language.', createdAt: '2022-03-15T00:00:00Z' },
+    { id: 'inf-s2', name: 'Aunty Rose Murray',   community: 'Lightning Ridge',   role: 'Language Teacher, Elder',   notes: 'Active in language revival programs since the 1990s. Strong knowledge of women\'s language traditions and everyday speech.', createdAt: '2022-06-01T00:00:00Z' },
+    { id: 'inf-s3', name: 'John Williams',        community: 'Tamworth (diaspora)', role: 'Language Learner, Researcher', notes: 'Doctoral research on Gamilaraay phonological patterns. Contributes analysis of neighbouring language word-formation strategies.', createdAt: '2023-09-01T00:00:00Z' }
+  ],
+  words: [
+    {
+      id: 'word-s1',
+      word: 'yarraman-gali',
+      language: 'gamilaraay',
+      gloss: 'car, motor vehicle',
+      need: 'Extremely common in everyday speech — children need this word constantly. Currently the community defaults to English which creates register confusion and weakens immersion.',
+      origin: 'Derived from yarraman (horse) + gali (going/travelling). The horse was the traditional means of long-distance travel; this compound extends that concept to modern vehicles. This pattern mirrors how several neighbouring languages handled similar coinages for introduced transport.',
+      notes: 'Discussed at the 2024 Walgett gathering. Some speakers favour a direct phonological borrowing (see alternatives). The committee noted that the compound form has been warmly received by children in the language nest program.',
+      informantIds: ['inf-s1', 'inf-s2'],
+      tags: ['TK Attribution'],
+      status: 'endorsed',
+      proposedBy: 'Aunty Rose Murray',
+      createdAt: '2024-08-10T00:00:00Z',
+      updatedAt: '2024-11-01T00:00:00Z',
+      alternatives: [
+        { id: 'alt-s1a', word: 'kaar', notes: 'Direct phonological adaptation of English "car". Simple, immediately understood by all speakers, consistent with borrowing strategies in related languages.', proposedBy: 'John Williams', createdAt: '2024-09-01T00:00:00Z', endorsements: [{ name: 'Mary T.', date: '2024-09-15T00:00:00Z' }] }
+      ],
+      endorsements: [
+        { name: 'Uncle Arthur Dodd',  role: 'Elder',              type: 'cultural-authority', date: '2024-10-01T00:00:00Z', note: 'The compound form honours the way the old people built new words — by reaching into what we already had.' },
+        { name: 'Aunty Rose Murray',  role: 'Elder',              type: 'cultural-authority', date: '2024-10-15T00:00:00Z', note: '' },
+        { name: 'Sam B.',             role: 'Speaker',            type: 'speaker',            date: '2024-11-01T00:00:00Z', note: 'Using this with my kids already. It comes naturally.' }
+      ]
+    },
+    {
+      id: 'word-s2',
+      word: 'ngurambang-dhawu',
+      language: 'yuwaalaraay',
+      gloss: 'mobile phone, telephone',
+      need: 'Children and adults reach for this word dozens of times a day. Without a language word, English intrudes into the most everyday conversations and weakens immersion programs.',
+      origin: 'ngurambang (country/home/place) + dhawu (word/voice/speech). Literally "voice from country" or "voice across country" — grounding communication technology in the deep meaning of ngurambang and the idea of carrying someone\'s voice across distance to home.',
+      notes: 'Raised at the 2025 Walgett workshop. Several alternatives are under consideration (see below). Needs broader community consultation before endorsement, particularly consultation with Yuwaalaraay-speaking families.',
+      informantIds: ['inf-s2'],
+      tags: [],
+      status: 'proposed',
+      proposedBy: 'Community discussion, Walgett workshop January 2025',
+      createdAt: '2025-01-20T00:00:00Z',
+      updatedAt: '2025-01-20T00:00:00Z',
+      alternatives: [
+        { id: 'alt-s2a', word: 'dhawu-winha',  notes: 'dhawu (voice/word) + winha (hear/listen). "A thing for hearing voices." Simpler compound, slightly more transparent for learners.', proposedBy: 'Uncle Arthur Dodd', createdAt: '2025-02-01T00:00:00Z', endorsements: [{ name: 'Uncle Arthur Dodd', date: '2025-02-01T00:00:00Z' }, { name: 'Lisa K.', date: '2025-02-10T00:00:00Z' }] },
+        { id: 'alt-s2b', word: 'foon',          notes: 'Phonological borrowing from "phone". Consistent with how many Australian languages handle technology vocabulary — no invention required.', proposedBy: 'John Williams', createdAt: '2025-02-05T00:00:00Z', endorsements: [] }
+      ],
+      endorsements: [
+        { name: 'Lisa K.', role: 'Speaker', type: 'speaker', date: '2025-02-10T00:00:00Z', note: '"Voice from country" — that meaning feels beautiful and exactly right to me.' }
+      ]
+    },
+    {
+      id: 'word-s3',
+      word: 'bulaarr',
+      language: 'gamilaraay',
+      gloss: 'electricity, electric power',
+      need: 'Traditional Gamilaraay has no word for electricity. The concept is needed for practical everyday speech, for teaching children about the natural and built environment, and for science education in language.',
+      origin: 'Bulaarr is attested as a word for lightning in archival materials (cf. Mathews 1903; Ridley 1875). The semantic extension from lightning to electricity is direct and grounds the new usage firmly in ancestral knowledge — electricity is understood as the same power the sky holds.',
+      notes: 'This word is already in informal use among several speaker families. The cultural authority committee reviewed archival attestation in January 2024 and formally endorsed its inclusion in the main dictionary.',
+      informantIds: ['inf-s1'],
+      tags: ['TK Attribution', 'TK Verified'],
+      status: 'in-dictionary',
+      proposedBy: 'Language revival group',
+      createdAt: '2023-05-01T00:00:00Z',
+      updatedAt: '2024-01-10T00:00:00Z',
+      alternatives: [],
+      endorsements: [
+        { name: 'Uncle Arthur Dodd',  role: 'Elder',              type: 'cultural-authority', date: '2023-09-01T00:00:00Z', note: 'Already using this word myself — it always made sense.' },
+        { name: 'Aunty Rose Murray',  role: 'Elder',              type: 'cultural-authority', date: '2023-10-01T00:00:00Z', note: '' },
+        { name: 'Language Committee', role: 'Cultural Authority', type: 'cultural-authority', date: '2024-01-10T00:00:00Z', note: 'Formally endorsed for inclusion in the main dictionary following review of archival sources.' }
+      ]
+    }
+  ]
+};
+
+// ════════════════════════════════════════════════
+// TK LABELS
+// ════════════════════════════════════════════════
+const TK_LABELS = [
+  'TK Attribution', 'TK Clan', 'TK Community Voice', 'TK Cultural Boundary',
+  'TK Seasonal', 'TK Verified', 'TK Non-Commercial', 'TK Community Use Only',
+  'TK Women General', 'TK Men General', 'TK Secret', 'TK Sacred', 'TK Sensitive'
+];
+
+// ════════════════════════════════════════════════
+// VIEWS
+// ════════════════════════════════════════════════
+
+// ── Word List ──────────────────────────────────
+function viewWordList() {
+  const all   = DB.getWords();
+  const words = all.filter(w => {
+    if (State.statusFilter !== 'all' && w.status !== State.statusFilter) return false;
+    if (State.langFilter   !== 'all' && w.language !== State.langFilter)  return false;
+    if (State.search) {
+      const q = State.search.toLowerCase();
+      if (!w.word.toLowerCase().includes(q) && !w.gloss.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const counts = { proposed: 0, endorsed: 0, 'in-dictionary': 0 };
+  all.forEach(w => counts[w.status] = (counts[w.status] || 0) + 1);
+
+  const ft = (val, label, count) => `
+    <button class="filter-tab ${State.statusFilter === val ? 'active' : ''}"
+            data-filter-status="${esc(val)}">
+      ${esc(label)}${count !== undefined ? ` <span style="opacity:0.7">(${count})</span>` : ''}
+    </button>`;
+
+  const fl = (val, label) => `
+    <button class="filter-tab ${State.langFilter === val ? 'active' : ''}"
+            data-filter-lang="${esc(val)}">
+      ${esc(label)}
+    </button>`;
+
+  const cardHtml = words.length === 0
+    ? `<div class="empty-state">
+        <div class="empty-icon">📖</div>
+        <h3>${all.length === 0 ? 'No words yet' : 'No words match your filters'}</h3>
+        <p>${all.length === 0
+          ? 'Start building the database by proposing a new word, or load the sample data from the Export &amp; Import page.'
+          : 'Try adjusting the status filter, language filter, or search query.'}</p>
+        ${all.length === 0 ? '<a href="#/words/new" class="btn btn-primary">Propose a Word</a>' : ''}
+      </div>`
+    : `<div class="word-grid">${words.map(wordCard).join('')}</div>`;
+
+  return `
+    <div class="page-header">
+      <h2>Word Development</h2>
+      <a href="#/words/new" class="btn btn-primary">+ Propose Word</a>
+    </div>
+
+    <div class="filters">
+      <div class="filter-tabs">
+        ${ft('all',           'All',           all.length)}
+        ${ft('proposed',      'Proposed',      counts.proposed)}
+        ${ft('endorsed',      'Endorsed',      counts.endorsed)}
+        ${ft('in-dictionary', 'In Dictionary', counts['in-dictionary'])}
+      </div>
+      <div class="filter-sep"></div>
+      <div class="filter-tabs">
+        ${fl('all',           'All languages')}
+        ${fl('gamilaraay',    'Gamilaraay')}
+        ${fl('yuwaalaraay',   'Yuwaalaraay')}
+        ${fl('yuwaaliyaay',   'Yuwaaliyaay')}
+      </div>
+      <input class="search-input" type="text" placeholder="Search words…"
+             id="word-search" value="${esc(State.search)}" autocomplete="off">
+    </div>
+
+    ${cardHtml}`;
+}
+
+function wordCard(w) {
+  const ec = w.endorsements.length;
+  return `
+    <div class="card card-clickable word-card" data-goto="/words/${esc(w.id)}">
+      <div class="word-card-top">
+        <div class="word-card-word">${esc(w.word)}</div>
+        ${statusBadge(w.status)}
+      </div>
+      <div class="word-card-gloss">${esc(w.gloss)}</div>
+      <div class="word-card-meta">
+        ${langBadge(w.language)}
+        ${w.alternatives.length > 0
+          ? `<span class="badge badge-neutral">${w.alternatives.length} alt${w.alternatives.length > 1 ? 's' : ''}</span>`
+          : ''}
+      </div>
+      <div class="word-card-footer">
+        <span>${esc(fmtDate(w.createdAt))}</span>
+        <span class="endorse-count">
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" style="opacity:.6">
+            <path d="M2 10.5a1 1 0 011-1h14a1 1 0 010 2H3a1 1 0 01-1-1zM7 6.5a1 1 0 011-1h10a1 1 0 010 2H8a1 1 0 01-1-1zM7 14.5a1 1 0 011-1h10a1 1 0 010 2H8a1 1 0 01-1-1z"/>
+          </svg>
+          ${ec} endorsement${ec !== 1 ? 's' : ''}
+        </span>
+      </div>
+    </div>`;
+}
+
+// ── Word Detail ────────────────────────────────
+function viewWordDetail(id) {
+  const w = DB.getWord(id);
+  if (!w) return `<a href="#/words" class="back-link">← Back</a><p>Word not found.</p>`;
+
+  const informants = DB.getInformants();
+  const infNames   = w.informantIds
+    .map(iid => informants.find(i => i.id === iid)?.name || iid)
+    .filter(Boolean);
+
+  const workflowSteps = ['proposed','endorsed','in-dictionary'];
+  const curIdx = workflowSteps.indexOf(w.status);
+  const workflowHtml = workflowSteps.map((s, i) => `
+    ${i > 0 ? '<span class="workflow-arrow">→</span>' : ''}
+    <span class="workflow-step ${w.status === s ? 'active' : ''}">${statusLabel(s)}</span>
+  `).join('');
+
+  const canAdvance = (w.status === 'proposed' && w.endorsements.length >= 1)
+                  || (w.status === 'endorsed' && w.endorsements.filter(e => e.type === 'cultural-authority').length >= 2);
+
+  const nextStatus = { proposed: 'endorsed', endorsed: 'in-dictionary' }[w.status];
+
+  const endorseFormHtml = State.showEndorseForm ? `
+    <div class="inline-form" id="endorse-form-wrap">
+      <h4>Add Endorsement</h4>
+      <form id="endorse-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Your name <span class="req">*</span></label>
+            <input type="text" name="name" required placeholder="e.g. Aunty Joan Smith">
+          </div>
+          <div class="form-group">
+            <label>Role / position</label>
+            <input type="text" name="role" placeholder="e.g. Elder, Speaker, Researcher">
+          </div>
+          <div class="form-group">
+            <label>Endorsement type</label>
+            <select name="type">
+              <option value="speaker">Speaker</option>
+              <option value="cultural-authority">Cultural Authority</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Note <span class="text-muted" style="font-weight:400">(optional)</span></label>
+            <input type="text" name="note" placeholder="Brief comment on your endorsement">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-success btn-sm">Save Endorsement</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-endorse">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
+  const altFormHtml = State.showAltForm ? `
+    <div class="inline-form" id="alt-form-wrap">
+      <h4>Propose an Alternative</h4>
+      <form id="alt-form">
+        <div class="inline-grid">
+          <div class="form-group">
+            <label>Alternative word <span class="req">*</span></label>
+            <input type="text" name="word" required placeholder="Word in language">
+          </div>
+          <div class="form-group">
+            <label>Proposed by</label>
+            <input type="text" name="proposedBy" placeholder="Your name or initials">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:.75rem">
+          <label>Notes / rationale <span class="req">*</span></label>
+          <textarea name="notes" required placeholder="Explain the etymology, reasoning, or differences from the primary proposal…" style="min-height:70px"></textarea>
+        </div>
+        <div class="form-actions" style="margin-top:.875rem;padding-top:.875rem">
+          <button type="submit" class="btn btn-primary btn-sm">Add Alternative</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-alt">Cancel</button>
+        </div>
+      </form>
+    </div>` : '';
+
+  const altsHtml = w.alternatives.length === 0 && !State.showAltForm
+    ? `<p style="font-size:.875rem;color:var(--text-muted)">No alternatives proposed yet.</p>`
+    : w.alternatives.map(a => {
+        const aec = a.endorsements.length;
+        return `
+          <div class="alt-item">
+            <div class="alt-header">
+              <div class="alt-word">${esc(a.word)}</div>
+              <button class="btn btn-secondary btn-sm" data-action="endorse-alt" data-alt-id="${esc(a.id)}">
+                Endorse this
+              </button>
+            </div>
+            <div class="alt-notes">${esc(a.notes)}</div>
+            <div class="alt-meta">
+              ${a.proposedBy ? `<span>Proposed by ${esc(a.proposedBy)}</span> ·` : ''}
+              <span>${fmtDate(a.createdAt)}</span>
+              <span class="alt-endorse-count">
+                ✓ ${aec} endorsement${aec !== 1 ? 's' : ''}
+                ${aec > 0 ? ` — ${a.endorsements.map(e => esc(e.name)).join(', ')}` : ''}
+              </span>
+            </div>
+          </div>`;
+      }).join('');
+
+  const endorsementsHtml = w.endorsements.length === 0
+    ? `<p style="font-size:.875rem;color:var(--text-muted)">No endorsements yet.</p>`
+    : w.endorsements.map(e => `
+        <div class="endorsement-item">
+          <div class="endorsement-avatar">${initials(e.name)}</div>
+          <div class="endorsement-body">
+            <div class="endorsement-name">
+              ${esc(e.name)}
+              ${e.type === 'cultural-authority'
+                ? '<span class="badge badge-authority">Cultural Authority</span>'
+                : '<span class="badge badge-speaker">Speaker</span>'}
+            </div>
+            ${e.role ? `<div style="font-size:.8rem;color:var(--text-muted)">${esc(e.role)}</div>` : ''}
+            ${e.note ? `<div class="endorsement-note">${esc(e.note)}</div>` : ''}
+            <div class="endorsement-date">${fmtDate(e.date)}</div>
+          </div>
+        </div>`).join('');
+
+  return `
+    <a href="#/words" class="back-link">← All words</a>
+
+    <div class="word-detail-word">${esc(w.word)}</div>
+    <div class="word-detail-gloss">${esc(w.gloss)}</div>
+    <div class="word-detail-badges">
+      ${statusBadge(w.status)}
+      ${langBadge(w.language)}
+    </div>
+    <div class="status-workflow">${workflowHtml}</div>
+
+    <div class="word-detail-actions" style="margin-top:1.25rem">
+      <a href="#/words/${esc(w.id)}/edit" class="btn btn-secondary">Edit</a>
+      ${!State.showEndorseForm
+        ? `<button class="btn btn-success" data-action="show-endorse">+ Endorse word</button>`
+        : ''}
+      ${!State.showAltForm
+        ? `<button class="btn btn-secondary" data-action="show-alt">+ Propose alternative</button>`
+        : ''}
+      ${canAdvance && nextStatus
+        ? `<button class="btn btn-primary" data-action="advance-status"
+               data-next="${esc(nextStatus)}">
+             Advance → ${statusLabel(nextStatus)}
+           </button>`
+        : ''}
+      <button class="btn btn-ghost" data-action="delete-word" data-word-id="${esc(w.id)}"
+              style="color:var(--danger);margin-left:auto">Delete</button>
+    </div>
+
+    ${endorseFormHtml}
+    ${altFormHtml}
+
+    <div class="section-card">
+      <div class="detail-field">
+        <div class="detail-label">Need — why this word is required</div>
+        <div class="detail-value">${w.need ? nl2br(w.need) : '<em class="empty">Not specified</em>'}</div>
+      </div>
+      <hr class="divider">
+      <div class="detail-field">
+        <div class="detail-label">Origin &amp; Etymology</div>
+        <div class="detail-value">${w.origin ? nl2br(w.origin) : '<em class="empty">Not specified</em>'}</div>
+      </div>
+      ${w.notes ? `<hr class="divider">
+      <div class="detail-field">
+        <div class="detail-label">Development Notes</div>
+        <div class="detail-value">${nl2br(w.notes)}</div>
+      </div>` : ''}
+      ${infNames.length > 0 ? `<hr class="divider">
+      <div class="detail-field">
+        <div class="detail-label">Informants</div>
+        <div class="detail-value">${infNames.map(n => esc(n)).join(', ')}</div>
+      </div>` : ''}
+      ${w.tags.length > 0 ? `<hr class="divider">
+      <div class="detail-field">
+        <div class="detail-label">TK Labels</div>
+        <div class="tags-list" style="margin-top:.25rem">${w.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      </div>` : ''}
+      <div style="margin-top:1rem;font-size:.78rem;color:var(--text-light)">
+        Proposed by ${esc(w.proposedBy || '—')} · Added ${fmtDate(w.createdAt)}
+        ${w.updatedAt !== w.createdAt ? ` · Updated ${fmtDate(w.updatedAt)}` : ''}
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Alternatives (${w.alternatives.length})</h3>
+      </div>
+      ${altsHtml}
+    </div>
+
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>Endorsements (${w.endorsements.length})</h3>
+      </div>
+      ${endorsementsHtml}
+    </div>`;
+}
+
+// ── Word Form ──────────────────────────────────
+function viewWordForm(id) {
+  const w = id ? DB.getWord(id) : null;
+  const title = w ? `Edit: ${w.word}` : 'Propose a New Word';
+  const infList = DB.getInformants();
+
+  const val   = (f, def='') => w ? esc(w[f] ?? def) : def;
+  const sel   = (f, v) => (w && w[f] === v) ? 'selected' : '';
+  const chk   = tag  => (w?.tags?.includes(tag)) ? 'checked' : '';
+  const infSel = iid => (w?.informantIds?.includes(iid)) ? 'selected' : '';
+
+  return `
+    <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="back-link">← Back</a>
+    <div class="page-header"><h2>${title}</h2></div>
+
+    <form id="word-form">
+      <div class="form-section">
+        <h3>Core Word Information</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Word in language <span class="req">*</span></label>
+            <input type="text" name="word" value="${val('word')}" required
+                   placeholder="e.g. yarraman-gali" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Language <span class="req">*</span></label>
+            <select name="language" required>
+              <option value="">— select —</option>
+              <option value="gamilaraay"  ${sel('language','gamilaraay')}>Gamilaraay</option>
+              <option value="yuwaalaraay" ${sel('language','yuwaalaraay')}>Yuwaalaraay</option>
+              <option value="yuwaaliyaay" ${sel('language','yuwaaliyaay')}>Yuwaaliyaay</option>
+            </select>
+          </div>
+          <div class="form-group span-2">
+            <label>English gloss / meaning <span class="req">*</span></label>
+            <input type="text" name="gloss" value="${val('gloss')}" required
+                   placeholder="e.g. car, motor vehicle">
+          </div>
+          ${w ? `
+          <div class="form-group">
+            <label>Status</label>
+            <select name="status">
+              <option value="proposed"      ${sel('status','proposed')}>Proposed</option>
+              <option value="endorsed"      ${sel('status','endorsed')}>Endorsed</option>
+              <option value="in-dictionary" ${sel('status','in-dictionary')}>In Dictionary</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Proposed by</label>
+            <input type="text" name="proposedBy" value="${val('proposedBy')}"
+                   placeholder="Name or group who proposed this word">
+          </div>` : `
+          <div class="form-group span-2">
+            <label>Proposed by</label>
+            <input type="text" name="proposedBy" value="${val('proposedBy')}"
+                   placeholder="Your name, or the group or gathering where this was proposed">
+          </div>`}
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Development Rationale</h3>
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label>Need <span class="req">*</span></label>
+            <textarea name="need" required
+              placeholder="Why is this new word required? What gap does it fill? Is it very commonly needed? Can it be explained or substituted using existing traditional language?">${val('need')}</textarea>
+            <div class="field-hint">Describe the communicative need this word addresses and why existing traditional words cannot substitute for it.</div>
+          </div>
+          <div class="form-group span-2">
+            <label>Origin &amp; Etymology</label>
+            <textarea name="origin"
+              placeholder="How is the word formed? What traditional words or roots does it draw on? Does it reflect patterns from neighbouring languages?">${val('origin')}</textarea>
+            <div class="field-hint">Document the word's formation, its connection to ancestral knowledge, and any parallel examples from related languages.</div>
+          </div>
+          <div class="form-group span-2">
+            <label>Development Notes</label>
+            <textarea name="notes"
+              placeholder="Discussion points, community feedback, open questions, meeting references…">${val('notes')}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Informants &amp; TK Labels</h3>
+        <div class="form-grid">
+          ${infList.length > 0 ? `
+          <div class="form-group span-2">
+            <label>Informants</label>
+            <select name="informantIds" multiple size="${Math.min(infList.length + 1, 5)}"
+                    style="height:auto">
+              ${infList.map(i => `
+                <option value="${esc(i.id)}" ${infSel(i.id)}>${esc(i.name)} — ${esc(i.community)}</option>
+              `).join('')}
+            </select>
+            <div class="field-hint">Hold Ctrl / Cmd to select multiple informants.</div>
+          </div>` : `
+          <div class="form-group span-2">
+            <label>Informants</label>
+            <p style="font-size:.875rem;color:var(--text-muted);margin-top:.25rem">
+              No informants in database yet.
+              <a href="#/informants/new" style="color:var(--primary)">Add an informant</a> first.
+            </p>
+          </div>`}
+          <div class="form-group span-2">
+            <label>TK Labels</label>
+            <div class="field-hint" style="margin-bottom:.5rem">
+              Select applicable
+              <a href="https://localcontexts.org/labels/traditional-knowledge-labels/" target="_blank"
+                 rel="noopener" style="color:var(--primary)">Traditional Knowledge Labels</a>.
+            </div>
+            <div class="checkbox-grid">
+              ${TK_LABELS.map(t => `
+                <label class="checkbox-label">
+                  <input type="checkbox" name="tags" value="${esc(t)}" ${chk(t)}>
+                  ${esc(t)}
+                </label>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">${w ? 'Save Changes' : 'Submit Proposal'}</button>
+        <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="btn btn-secondary">Cancel</a>
+        ${w ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
+                       data-action="delete-word" data-word-id="${esc(id)}">Delete word</button>` : ''}
+      </div>
+    </form>`;
+}
+
+// ── Informant List ─────────────────────────────
+function viewInformantList() {
+  const list = DB.getInformants();
+  const words = DB.getWords();
+
+  const bodyHtml = list.length === 0
+    ? `<div class="empty-state">
+        <div class="empty-icon">👤</div>
+        <h3>No informants yet</h3>
+        <p>Informants are the people whose knowledge informs the words in this database — elders, language authorities, speakers and researchers.</p>
+        <a href="#/informants/new" class="btn btn-primary">Add Informant</a>
+      </div>`
+    : `<div class="informant-list">${list.map(inf => {
+        const refCount = words.filter(w => w.informantIds.includes(inf.id)).length;
+        return `
+          <div class="card informant-card">
+            <div class="informant-avatar">${initials(inf.name)}</div>
+            <div class="informant-info">
+              <div class="informant-name">${esc(inf.name)}</div>
+              <div class="informant-sub">
+                ${esc(inf.community)}${inf.role ? ` · ${esc(inf.role)}` : ''}
+                ${refCount > 0 ? ` · Referenced in ${refCount} word${refCount > 1 ? 's' : ''}` : ''}
+              </div>
+              ${inf.notes ? `<div style="font-size:.82rem;color:var(--text-muted);margin-top:.3rem">${esc(inf.notes)}</div>` : ''}
+            </div>
+            <div class="informant-actions">
+              <a href="#/informants/${esc(inf.id)}/edit" class="btn btn-secondary btn-sm">Edit</a>
+              <button class="btn btn-ghost btn-sm" data-action="delete-informant"
+                      data-inf-id="${esc(inf.id)}" style="color:var(--danger)">Delete</button>
+            </div>
+          </div>`;
+      }).join('')}</div>`;
+
+  return `
+    <div class="page-header">
+      <h2>Informants</h2>
+      <a href="#/informants/new" class="btn btn-primary">+ Add Informant</a>
+    </div>
+    ${bodyHtml}`;
+}
+
+// ── Informant Form ─────────────────────────────
+function viewInformantForm(id) {
+  const inf   = id ? DB.getInformant(id) : null;
+  const title = inf ? `Edit: ${inf.name}` : 'Add Informant';
+  const val   = (f) => inf ? esc(inf[f] ?? '') : '';
+
+  return `
+    <a href="#/informants" class="back-link">← Informants</a>
+    <div class="page-header"><h2>${title}</h2></div>
+
+    <form id="informant-form">
+      <div class="form-section">
+        <h3>Informant Details</h3>
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label>Full name <span class="req">*</span></label>
+            <input type="text" name="name" value="${val('name')}" required
+                   placeholder="e.g. Uncle Arthur Dodd">
+          </div>
+          <div class="form-group">
+            <label>Community / Country</label>
+            <input type="text" name="community" value="${val('community')}"
+                   placeholder="e.g. Walgett, Lightning Ridge">
+          </div>
+          <div class="form-group">
+            <label>Role</label>
+            <input type="text" name="role" value="${val('role')}"
+                   placeholder="e.g. Elder, Language Authority, Researcher">
+          </div>
+          <div class="form-group span-2">
+            <label>Notes</label>
+            <textarea name="notes"
+              placeholder="Background, context, recordings associated with this person, dates active…">${val('notes')}</textarea>
+            <div class="field-hint">
+              Note: this database stores contextual notes only.
+              Actual recordings and archival materials should be held in the main repository
+              with appropriate access controls.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">${inf ? 'Save Changes' : 'Add Informant'}</button>
+        <a href="#/informants" class="btn btn-secondary">Cancel</a>
+        ${inf ? `<button type="button" class="btn btn-danger" style="margin-left:auto"
+                          data-action="delete-informant" data-inf-id="${esc(id)}">Delete</button>` : ''}
+      </div>
+    </form>`;
+}
+
+// ── Export & Import ────────────────────────────
+function viewExport() {
+  const words = DB.getWords();
+  const infs  = DB.getInformants();
+  const counts = { proposed: 0, endorsed: 0, 'in-dictionary': 0 };
+  words.forEach(w => counts[w.status] = (counts[w.status] || 0) + 1);
+
+  const rough = s => (new Blob([s])).size;
+  const storageBytes = rough(JSON.stringify(DB.exportAll()));
+  const storageKb = (storageBytes / 1024).toFixed(1);
+
+  return `
+    <div class="page-header"><h2>Export &amp; Import</h2></div>
+
+    <div class="stats-bar">
+      <div class="stat-item"><span class="stat-value">${words.length}</span> words total</div>
+      <div class="stat-item"><span class="stat-value">${counts.proposed}</span> proposed</div>
+      <div class="stat-item"><span class="stat-value">${counts.endorsed}</span> endorsed</div>
+      <div class="stat-item"><span class="stat-value">${counts['in-dictionary']}</span> in dictionary</div>
+      <div class="stat-item"><span class="stat-value">${infs.length}</span> informants</div>
+      <div class="stat-item" style="margin-left:auto">
+        ~<span class="stat-value">${storageKb}</span> KB stored
+      </div>
+    </div>
+
+    <div class="export-grid">
+      <div class="card export-card">
+        <h3>Export as JSON</h3>
+        <p>Full database export including all words, alternatives, endorsements and informants. Use this to back up your data or transfer it to another device.</p>
+        <button class="btn btn-primary" data-action="export-json">Download JSON</button>
+      </div>
+      <div class="card export-card">
+        <h3>Export Words as CSV</h3>
+        <p>A spreadsheet-friendly export of all words with their status, gloss, language and endorsement count. Useful for sharing with people who don't use this tool.</p>
+        <button class="btn btn-secondary" data-action="export-csv">Download CSV</button>
+      </div>
+      <div class="card export-card">
+        <h3>Import from JSON</h3>
+        <p>Restore a previous backup or merge in data from another instance. Importing will <strong>replace</strong> all current data.</p>
+        <input type="file" id="import-file" accept=".json" style="display:none">
+        <button class="btn btn-secondary" data-action="import-json">Choose JSON file…</button>
+      </div>
+      <div class="card export-card">
+        <h3>Load Sample Data</h3>
+        <p>Populate the database with illustrative example words and informants so you can explore the interface. This will replace any existing data.</p>
+        <button class="btn btn-secondary" data-action="load-sample">Load sample data</button>
+      </div>
+    </div>
+
+    <div class="danger-zone">
+      <h3>Clear All Data</h3>
+      <p>Permanently delete all words and informants from this browser. This cannot be undone — export a backup first if you need to keep anything.</p>
+      <button class="btn btn-danger" data-action="clear-all">Clear all data</button>
+    </div>
+
+    <p style="font-size:.78rem;color:var(--text-light);margin-top:1.25rem;line-height:1.7">
+      All data is stored in your browser's localStorage. It is not sent to any server.
+      If you clear your browser data, this data will be lost — use Export to keep a backup.
+      Storage is per-browser and per-device.
+    </p>`;
+}
+
+// ════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════
+function render(route) {
+  const app = document.getElementById('app');
+  const nav = document.getElementById('site-nav');
+
+  // Reset inline form state on navigation
+  State.showEndorseForm = false;
+  State.showAltForm     = false;
+
+  const section = Router.section();
+  nav.querySelectorAll('.nav-link').forEach(a => {
+    a.classList.toggle('active', a.dataset.nav === section);
+  });
+
+  switch (route.view) {
+    case 'word-list':      app.innerHTML = viewWordList();           break;
+    case 'word-detail':    app.innerHTML = viewWordDetail(route.id); break;
+    case 'word-form':      app.innerHTML = viewWordForm(route.id);   break;
+    case 'informant-list': app.innerHTML = viewInformantList();      break;
+    case 'informant-form': app.innerHTML = viewInformantForm(route.id); break;
+    case 'export':         app.innerHTML = viewExport();             break;
+    default:               app.innerHTML = viewWordList();
+  }
+
+  // Attach form handlers after render
+  attachFormHandlers(route);
+
+  // Re-focus search if on word list
+  if (route.view === 'word-list') {
+    const s = document.getElementById('word-search');
+    if (s) s.addEventListener('input', e => {
+      State.search = e.target.value;
+      document.querySelector('.word-grid,div.empty-state')
+        && (document.getElementById('app').innerHTML = viewWordList(), attachFormHandlers(route));
+    });
+  }
+}
+
+function reRenderDetail(id) {
+  const app  = document.getElementById('app');
+  app.innerHTML = viewWordDetail(id);
+  attachFormHandlers({ view: 'word-detail', id });
+}
+
+// ════════════════════════════════════════════════
+// FORM HANDLERS
+// ════════════════════════════════════════════════
+function attachFormHandlers(route) {
+  // Word form
+  const wordForm = document.getElementById('word-form');
+  if (wordForm) {
+    wordForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(wordForm);
+      const tags = fd.getAll('tags');
+      const infIds = fd.getAll('informantIds');
+      const data = {
+        word:         fd.get('word').trim(),
+        language:     fd.get('language'),
+        gloss:        fd.get('gloss').trim(),
+        need:         (fd.get('need') || '').trim(),
+        origin:       (fd.get('origin') || '').trim(),
+        notes:        (fd.get('notes') || '').trim(),
+        proposedBy:   (fd.get('proposedBy') || '').trim(),
+        status:       fd.get('status') || 'proposed',
+        informantIds: infIds,
+        tags,
+      };
+      if (route.id) {
+        DB.updateWord(route.id, data);
+        toast('Word updated.');
+        Router.go(`/words/${route.id}`);
+      } else {
+        const w = DB.addWord({ id: uuid(), ...data, alternatives: [], endorsements: [], createdAt: now(), updatedAt: now() });
+        toast('Word proposal submitted.');
+        Router.go(`/words/${w.id}`);
+      }
+    });
+  }
+
+  // Informant form
+  const infForm = document.getElementById('informant-form');
+  if (infForm) {
+    infForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(infForm);
+      const data = {
+        name:      fd.get('name').trim(),
+        community: (fd.get('community') || '').trim(),
+        role:      (fd.get('role') || '').trim(),
+        notes:     (fd.get('notes') || '').trim(),
+      };
+      if (route.id) {
+        DB.updateInformant(route.id, data);
+        toast('Informant updated.');
+      } else {
+        DB.addInformant({ id: uuid(), ...data, createdAt: now() });
+        toast('Informant added.');
+      }
+      Router.go('/informants');
+    });
+  }
+
+  // Endorse form
+  const endorseForm = document.getElementById('endorse-form');
+  if (endorseForm) {
+    endorseForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(endorseForm);
+      const w  = DB.getWord(route.id);
+      if (!w) return;
+      const endorsements = [...w.endorsements, {
+        name: fd.get('name').trim(),
+        role: (fd.get('role') || '').trim(),
+        type: fd.get('type'),
+        note: (fd.get('note') || '').trim(),
+        date: now(),
+      }];
+      DB.updateWord(route.id, { endorsements });
+      State.showEndorseForm = false;
+      toast('Endorsement recorded.');
+      reRenderDetail(route.id);
+    });
+  }
+
+  // Alternative form
+  const altForm = document.getElementById('alt-form');
+  if (altForm) {
+    altForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(altForm);
+      const w  = DB.getWord(route.id);
+      if (!w) return;
+      const alternatives = [...w.alternatives, {
+        id:          uuid(),
+        word:        fd.get('word').trim(),
+        notes:       (fd.get('notes') || '').trim(),
+        proposedBy:  (fd.get('proposedBy') || '').trim(),
+        createdAt:   now(),
+        endorsements: [],
+      }];
+      DB.updateWord(route.id, { alternatives });
+      State.showAltForm = false;
+      toast('Alternative added.');
+      reRenderDetail(route.id);
+    });
+  }
+}
+
+// ════════════════════════════════════════════════
+// EVENT DELEGATION
+// ════════════════════════════════════════════════
+document.getElementById('app').addEventListener('click', e => {
+  const route = Router.parse();
+
+  // Navigate to word detail via card click
+  const card = e.target.closest('[data-goto]');
+  if (card) { Router.go(card.dataset.goto); return; }
+
+  // Filter tabs
+  const fsTab = e.target.closest('[data-filter-status]');
+  if (fsTab) { State.statusFilter = fsTab.dataset.filterStatus; render({ view: 'word-list' }); return; }
+
+  const flTab = e.target.closest('[data-filter-lang]');
+  if (flTab) { State.langFilter = flTab.dataset.filterLang; render({ view: 'word-list' }); return; }
+
+  const actionEl = e.target.closest('[data-action]');
+  if (!actionEl) return;
+  const action = actionEl.dataset.action;
+
+  // Show/cancel inline forms
+  if (action === 'show-endorse')   { State.showEndorseForm = true;  reRenderDetail(route.id); return; }
+  if (action === 'cancel-endorse') { State.showEndorseForm = false; reRenderDetail(route.id); return; }
+  if (action === 'show-alt')       { State.showAltForm = true;      reRenderDetail(route.id); return; }
+  if (action === 'cancel-alt')     { State.showAltForm = false;     reRenderDetail(route.id); return; }
+
+  // Advance word status
+  if (action === 'advance-status') {
+    const next = actionEl.dataset.next;
+    if (next && confirm(`Advance this word to "${statusLabel(next)}"?`)) {
+      DB.updateWord(route.id, { status: next });
+      toast(`Status → ${statusLabel(next)}`);
+      reRenderDetail(route.id);
+    }
+    return;
+  }
+
+  // Endorse an alternative
+  if (action === 'endorse-alt') {
+    const altId = actionEl.dataset.altId;
+    const name  = prompt('Your name:');
+    if (!name || !name.trim()) return;
+    const w = DB.getWord(route.id);
+    if (!w) return;
+    const alternatives = w.alternatives.map(a => {
+      if (a.id !== altId) return a;
+      return { ...a, endorsements: [...a.endorsements, { name: name.trim(), date: now() }] };
+    });
+    DB.updateWord(route.id, { alternatives });
+    toast('Alternative endorsed.');
+    reRenderDetail(route.id);
+    return;
+  }
+
+  // Delete word
+  if (action === 'delete-word') {
+    const wid = actionEl.dataset.wordId;
+    if (confirm('Delete this word permanently?')) {
+      DB.deleteWord(wid);
+      toast('Word deleted.');
+      Router.go('/words');
+    }
+    return;
+  }
+
+  // Delete informant
+  if (action === 'delete-informant') {
+    const iid = actionEl.dataset.infId;
+    if (confirm('Delete this informant? References in word records will remain but will show as missing.')) {
+      DB.deleteInformant(iid);
+      toast('Informant deleted.');
+      Router.go('/informants');
+    }
+    return;
+  }
+
+  // Export JSON
+  if (action === 'export-json') {
+    const data = JSON.stringify(DB.exportAll(), null, 2);
+    downloadFile(data, `word-development-export-${datestamp()}.json`, 'application/json');
+    return;
+  }
+
+  // Export CSV
+  if (action === 'export-csv') {
+    const words = DB.getWords();
+    const rows  = [['Word','Language','Gloss','Status','Endorsements','Alternatives','Proposed By','Created']];
+    words.forEach(w => rows.push([
+      csvCell(w.word), csvCell(langLabel(w.language)), csvCell(w.gloss),
+      csvCell(statusLabel(w.status)), w.endorsements.length, w.alternatives.length,
+      csvCell(w.proposedBy), csvCell(fmtDate(w.createdAt))
+    ]));
+    downloadFile(rows.map(r => r.join(',')).join('\n'), `words-${datestamp()}.csv`, 'text/csv');
+    return;
+  }
+
+  // Import JSON
+  if (action === 'import-json') {
+    document.getElementById('import-file').click();
+    return;
+  }
+
+  // Load sample data
+  if (action === 'load-sample') {
+    if (confirm('This will replace all current data with sample data. Continue?')) {
+      DB.clearAll();
+      DB.importAll(SAMPLE);
+      toast('Sample data loaded.');
+      render(Router.parse());
+    }
+    return;
+  }
+
+  // Clear all
+  if (action === 'clear-all') {
+    if (confirm('Delete ALL words and informants permanently? This cannot be undone.')) {
+      DB.clearAll();
+      toast('All data cleared.');
+      render(Router.parse());
+    }
+    return;
+  }
+});
+
+// File import handler
+document.getElementById('app').addEventListener('change', e => {
+  if (e.target.id === 'import-file') {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!data.words && !data.informants) throw new Error('Unrecognised format');
+        DB.importAll(data);
+        toast(`Imported ${(data.words||[]).length} words, ${(data.informants||[]).length} informants.`);
+        render(Router.parse());
+      } catch (err) {
+        alert('Could not read file: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+});
+
+// ════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════
+function downloadFile(content, filename, mime) {
+  const a   = document.createElement('a');
+  a.href    = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function datestamp() {
+  return new Date().toISOString().slice(0,10);
+}
+function csvCell(v) {
+  const s = String(v ?? '');
+  return s.includes(',') || s.includes('"') || s.includes('\n')
+    ? `"${s.replace(/"/g,'""')}"` : s;
+}
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+window.addEventListener('hashchange', () => render(Router.parse()));
+render(Router.parse());
+</script>
+</body>
+</html>
