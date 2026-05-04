@@ -104,7 +104,7 @@ variants when the spelling differs between languages.
 | `origin` | string | no | Etymology, derivation, parallel examples |
 | `notes` | string | no | Development history, discussion points, open questions |
 | `informantIds` | string[] | no | IDs of referenced Informant records |
-| `tags` | string[] | no | TK Labels (see §4) |
+| `tags` | TKTag[] | no | TK Labels (see §4). Each entry is `{ label: string, context?: string }`. |
 | `status` | enum | yes | `'proposed'` \| `'endorsed'` \| `'in-dictionary'` |
 | `proposedBy` | string | no | Name or group who raised the proposal |
 | `alternatives` | Alternative[] | yes | Starts empty; grows as alternatives are proposed |
@@ -169,24 +169,78 @@ A person whose knowledge informs word records. Stored separately from words.
 
 The application supports tagging with Traditional Knowledge Labels from
 [localcontexts.org](https://localcontexts.org/labels/traditional-knowledge-labels/).
-The following labels are available as checkboxes on the word form:
 
-- TK Attribution
-- TK Clan
-- TK Community Voice
-- TK Cultural Boundary
-- TK Seasonal
-- TK Verified
-- TK Non-Commercial
-- TK Community Use Only
-- TK Women General
-- TK Men General
-- TK Secret
-- TK Sacred
-- TK Sensitive
+### 4.1 Tag storage format
 
-Tags are stored as string arrays on the Word record. No validation against the
-list is enforced — any string is accepted for forward compatibility.
+Tags are stored as an array of `TKTag` objects on the Word record:
+
+```json
+{ "label": "TK Clan", "context": "Kamilaroi, Euahlayi" }
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `label` | string | Canonical label name, e.g. `"TK Attribution"` |
+| `context` | string | Optional — required context for labels that specify clan, family, communities etc. |
+
+**Backward compatibility:** The `normalizeTags()` utility converts legacy
+`string[]` entries to `{ label }` objects when reading. No validation is
+enforced against the label list — any `label` string is accepted.
+
+### 4.2 Available labels (20 total)
+
+Organised by category. Labels with a `context` field show an extra text input
+in the form when selected.
+
+**Provenance**
+
+| Code | Name | Context field |
+|---|---|---|
+| TK A | TK Attribution | — |
+| TK CL | TK Clan | Clan name(s) |
+| TK F | TK Family | Family name(s) |
+| TK MC | TK Multiple Communities | Community names |
+| TK CV | TK Community Voice | — |
+| TK CR | TK Creative | — |
+
+**Protocol**
+
+| Code | Name | Context field |
+|---|---|---|
+| TK V | TK Verified | — |
+| TK NV | TK Non-Verified | — |
+| TK S | TK Seasonal | Season or timing restriction |
+| TK WG | TK Women General | — |
+| TK MG | TK Men General | — |
+| TK MR | TK Men Restricted | — |
+| TK WR | TK Women Restricted | — |
+| TK CS | TK Culturally Sensitive | Nature of sensitivity |
+| TK SS | TK Secret/Sacred | — |
+
+**Permission**
+
+| Code | Name | Context field |
+|---|---|---|
+| TK OC | TK Open to Commercialization | — |
+| TK NC | TK Non-Commercial | — |
+| TK CO | TK Community Use Only | — |
+| TK O | TK Outreach | — |
+| TK CB | TK Open to Collaboration | — |
+
+### 4.3 UI behaviour
+
+- **Word form:** Labels grouped by category (Provenance / Protocol / Permission),
+  each showing the official icon (fetched from `localcontexts.org`), name, and
+  code. Hovering any label shows a CSS tooltip with usage guidance. Labels that
+  require additional context reveal a text input when selected.
+- **Word detail:** Selected labels shown as chips with icon + name + context
+  (if any). Hovering a chip shows the same usage guidance tooltip.
+- **Word list cards:** Selected label icons shown as 17 × 17 px thumbnails
+  with native `title` tooltip.
+- **Helper function:** `normalizeTags(tags)` — converts `string[]` or
+  `{ label, context? }[]` to a normalised `{ label, context? }[]` array.
+- **Form helper:** `tkLabelFormItem(l, isChk, ctxValue)` — renders a single
+  label item for the form (defined at module level for clean nested templates).
 
 ---
 
@@ -430,3 +484,4 @@ from English prose.
 |---|---|---|
 | 2026-05-04 | 1.0 | Initial specification. SPA built from terms of reference. |
 | 2026-05-04 | 1.1 | Multi-language word proposals: `Word.languages` array, `Word.spellingVariants` map, `getLanguages()` / `getSpelling()` helpers. Language select → checkbox group with optional per-language spelling overrides. All display updated to show multiple language badges. |
+| 2026-05-04 | 1.2 | TK Labels overhaul. `Word.tags` changed from `string[]` to `TKTag[]` (`{ label, context? }`). `normalizeTags()` added for backward compat. Full 20-label catalogue from Local Contexts with official icons, codes, category grouping (Provenance / Protocol / Permission), and usage-guidance tooltips. Labels requiring additional context (TK Clan, TK Family, TK Multiple Communities, TK Seasonal, TK Culturally Sensitive) reveal a context text input when selected. Detail view shows icon chips with hover tooltips. Word list cards show mini label icons. `tkLabelFormItem()` helper added. Sample data updated to use new tag format; `ngurambang-dhawu` now carries TK Clan with community context to demonstrate the feature. |

@@ -527,6 +527,99 @@
       letter-spacing: 0.02em;
     }
 
+    /* ── TK Label Selector (word form) ── */
+    .tk-cat-hd {
+      font-size: 0.69rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-muted);
+      margin: 0.9rem 0 0.35rem; padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .tk-cat-hd:first-child { margin-top: 0 }
+    .tk-label-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0.35rem;
+      margin-bottom: 0.15rem;
+    }
+    .tk-label-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: white;
+      transition: border-color 0.12s, background 0.12s;
+      position: relative;
+    }
+    .tk-label-item:hover { border-color: var(--border-strong); z-index: 10 }
+    .tk-label-item.is-checked { border-color: var(--primary); background: #fdf8f0 }
+    /* Tooltip via ::after — appears above hovered item */
+    .tk-label-item[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 5px);
+      left: 0;
+      width: 270px;
+      background: rgba(28,23,16,0.95);
+      color: #fff;
+      padding: 0.5rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.74rem;
+      line-height: 1.55;
+      z-index: 300;
+      pointer-events: none;
+      white-space: normal;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+      font-weight: 400;
+      font-style: normal;
+    }
+    .tk-label-row {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.45rem 0.6rem; cursor: pointer;
+    }
+    .tk-label-row input[type=checkbox] { flex-shrink: 0; margin: 0 }
+    .tk-icon-lg {
+      width: 34px; height: 34px;
+      object-fit: contain; flex-shrink: 0; border-radius: 3px;
+    }
+    .tk-lbl-text { flex: 1; min-width: 0 }
+    .tk-lbl-name { font-size: 0.81rem; font-weight: 600; color: var(--text); line-height: 1.3 }
+    .tk-lbl-code { font-size: 0.69rem; color: var(--text-muted); font-weight: 400; margin-left: 0.2rem }
+    .tk-ctx-wrap { padding: 0 0.6rem 0.45rem }
+    .tk-ctx-wrap input { font-size: 0.8rem; padding: 0.28rem 0.5rem }
+
+    /* ── TK Chips (detail view) ── */
+    .tk-chips { display: flex; gap: 0.4rem; flex-wrap: wrap }
+    .tk-chip {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.22rem 0.6rem 0.22rem 0.28rem;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: white; font-size: 0.8rem;
+      position: relative; cursor: default;
+      transition: border-color 0.12s;
+    }
+    .tk-chip:hover { border-color: var(--border-strong); z-index: 10 }
+    .tk-chip[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 5px);
+      left: 0;
+      width: 270px;
+      background: rgba(28,23,16,0.95);
+      color: #fff;
+      padding: 0.5rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.74rem;
+      line-height: 1.55;
+      z-index: 300;
+      pointer-events: none;
+      white-space: normal;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+      font-weight: 400;
+    }
+    .tk-icon-sm { width: 22px; height: 22px; object-fit: contain; border-radius: 2px }
+    .tk-chip-ctx { color: var(--text-muted); font-style: italic; font-size: 0.75rem }
+
+    /* TK mini-icons in word cards */
+    .tk-icon-card { width: 17px; height: 17px; object-fit: contain; border-radius: 2px; opacity: 0.88 }
+
     /* ── Toast ── */
     .toast {
       position: fixed;
@@ -663,6 +756,13 @@ function statusBadge(s) {
 function langBadge(l) {
   return `<span class="badge badge-${esc(l)}">${langLabel(l)}</span>`;
 }
+// Normalise tags — stored as { label, context? } objects; legacy string[] also accepted
+function normalizeTags(tags) {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .map(t => typeof t === 'string' ? { label: t } : (t && t.label ? t : null))
+    .filter(Boolean);
+}
 function getLanguages(w) {
   if (!w) return [];
   if (w.languages && w.languages.length) return w.languages;
@@ -739,7 +839,7 @@ const SAMPLE = {
       origin: 'Derived from yarraman (horse) + gali (going/travelling). The horse was the traditional means of long-distance travel; this compound extends that concept to modern vehicles. This pattern mirrors how several neighbouring languages handled similar coinages for introduced transport.',
       notes: 'Discussed at the 2024 Walgett gathering. Some speakers favour a direct phonological borrowing (see alternatives). The committee noted that the compound form has been warmly received by children in the language nest program.',
       informantIds: ['inf-s1', 'inf-s2'],
-      tags: ['TK Attribution'],
+      tags: [{ label: 'TK Attribution' }],
       status: 'endorsed',
       proposedBy: 'Aunty Rose Murray',
       createdAt: '2024-08-10T00:00:00Z',
@@ -762,7 +862,7 @@ const SAMPLE = {
       origin: 'ngurambang (country/home/place) + dhawu (word/voice/speech). Literally "voice from country" or "voice across country" — grounding communication technology in the deep meaning of ngurambang and the idea of carrying someone\'s voice across distance to home.',
       notes: 'Raised at the 2025 Walgett workshop. Several alternatives are under consideration (see below). Needs broader community consultation before endorsement, particularly consultation with Yuwaalaraay-speaking families.',
       informantIds: ['inf-s2'],
-      tags: [],
+      tags: [{ label: 'TK Clan', context: 'Yuwaalaraay and Yuwaaliyaay peoples, Walgett region' }],
       status: 'proposed',
       proposedBy: 'Community discussion, Walgett workshop January 2025',
       createdAt: '2025-01-20T00:00:00Z',
@@ -784,7 +884,7 @@ const SAMPLE = {
       origin: 'Bulaarr is attested as a word for lightning in archival materials (cf. Mathews 1903; Ridley 1875). The semantic extension from lightning to electricity is direct and grounds the new usage firmly in ancestral knowledge — electricity is understood as the same power the sky holds.',
       notes: 'This word is already in informal use among several speaker families. The cultural authority committee reviewed archival attestation in January 2024 and formally endorsed its inclusion in the main dictionary.',
       informantIds: ['inf-s1'],
-      tags: ['TK Attribution', 'TK Verified'],
+      tags: [{ label: 'TK Attribution' }, { label: 'TK Verified' }],
       status: 'in-dictionary',
       proposedBy: 'Language revival group',
       createdAt: '2023-05-01T00:00:00Z',
@@ -800,12 +900,114 @@ const SAMPLE = {
 };
 
 // ════════════════════════════════════════════════
-// TK LABELS
+// TK LABELS  (Local Contexts — localcontexts.org)
 // ════════════════════════════════════════════════
+// context: null           → no extra field needed
+// context: { placeholder } → show a text input when this label is selected
 const TK_LABELS = [
-  'TK Attribution', 'TK Clan', 'TK Community Voice', 'TK Cultural Boundary',
-  'TK Seasonal', 'TK Verified', 'TK Non-Commercial', 'TK Community Use Only',
-  'TK Women General', 'TK Men General', 'TK Secret', 'TK Sacred', 'TK Sensitive'
+  // ── Provenance ──
+  { cat: 'Provenance', code: 'TK A',
+    name: 'TK Attribution',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-attribution.png',
+    desc: 'Identifies the primary cultural authority for this material. Use to recognise and name whose knowledge underpins this word and its development.',
+    context: null },
+  { cat: 'Provenance', code: 'TK CL',
+    name: 'TK Clan',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-clan.png',
+    desc: 'This material has specific circulation conditions based on clan membership. Not publicly available — access is governed by the cultural values of the named clan(s). Name the relevant clan(s) below.',
+    context: { placeholder: 'Clan name(s) — e.g. Kamilaroi, Euahlayi' } },
+  { cat: 'Provenance', code: 'TK F',
+    name: 'TK Family',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-family.png',
+    desc: 'This material is traditionally not publicly available and has specific conditions for sharing within and between family groups. Use to respect family-level cultural authority.',
+    context: { placeholder: 'Family name(s)' } },
+  { cat: 'Provenance', code: 'TK MC',
+    name: 'TK Multiple Communities',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-multiple-communities.png',
+    desc: 'Multiple communities share custodianship over this material. Use requires discussion and negotiation with all named communities — no single community has exclusive control.',
+    context: { placeholder: 'Community names — e.g. Walgett, Lightning Ridge, Narrabri' } },
+  { cat: 'Provenance', code: 'TK CV',
+    name: 'TK Community Voice',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-community-voice.png',
+    desc: 'Reflects the perspectives and interests of the whole community. Use when the community as a collective (not just individuals) has a stake in how this material is used.',
+    context: null },
+  { cat: 'Provenance', code: 'TK CR',
+    name: 'TK Creative',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-creative.png',
+    desc: 'Marks contemporary creative works by an Indigenous creator. The creator retains rights over how this material is used and circulated.',
+    context: null },
+  // ── Protocol ──
+  { cat: 'Protocol', code: 'TK V',
+    name: 'TK Verified',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-verified.png',
+    desc: 'Confirms this material has been verified for accuracy or authenticity by recognised cultural authorities. Use when community elders or authorities have reviewed and approved this record.',
+    context: null },
+  { cat: 'Protocol', code: 'TK NV',
+    name: 'TK Non-Verified',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-non-verified.png',
+    desc: 'This material has not yet been verified by cultural authorities. It may be incomplete or uncertain. Treat with appropriate caution and seek verification when possible.',
+    context: null },
+  { cat: 'Protocol', code: 'TK S',
+    name: 'TK Seasonal',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-seasonal.png',
+    desc: 'This material has seasonal access restrictions — it may only be shared or used at certain times of year. Describe the applicable season or timing below.',
+    context: { placeholder: 'Season or timing restriction — e.g. Only during winter ceremony period' } },
+  { cat: 'Protocol', code: 'TK WG',
+    name: 'TK Women General',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-women-general.png',
+    desc: 'Designates material appropriate for women generally. Reflects women\'s cultural authority over this knowledge — women have a specific relationship with or responsibility for this material.',
+    context: null },
+  { cat: 'Protocol', code: 'TK MG',
+    name: 'TK Men General',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-men-general.png',
+    desc: 'Designates material appropriate for men generally. Reflects men\'s cultural authority over this knowledge — men have a specific relationship with or responsibility for this material.',
+    context: null },
+  { cat: 'Protocol', code: 'TK MR',
+    name: 'TK Men Restricted',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-men-restricted.png',
+    desc: 'Access restricted to specific men only. This material is not for general circulation. Engage directly with the relevant custodians to discuss access and appropriate use.',
+    context: null },
+  { cat: 'Protocol', code: 'TK WR',
+    name: 'TK Women Restricted',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-women-restricted.png',
+    desc: 'Access restricted to specific women only. This material is not for general circulation. Engage directly with the relevant custodians to discuss access and appropriate use.',
+    context: null },
+  { cat: 'Protocol', code: 'TK CS',
+    name: 'TK Culturally Sensitive',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-culturally-sensitive.png',
+    desc: 'This material has special cultural sensitivities and must be handled with great care. Specific permissions may be required directly from the community. Describe the nature of the sensitivity below.',
+    context: { placeholder: 'Nature of sensitivity — e.g. Associated with ceremony, derogatory historical usage' } },
+  { cat: 'Protocol', code: 'TK SS',
+    name: 'TK Secret/Sacred',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-secret-sacred.png',
+    desc: 'This material contains secret or sacred information. It was never free, public, or available for everyone at any time. Think carefully before sharing — engage directly with the community before any use.',
+    context: null },
+  // ── Permission ──
+  { cat: 'Permission', code: 'TK OC',
+    name: 'TK Open to Commercialization',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-open-to-commercialization.png',
+    desc: 'Community-approved for commercial use under specified conditions. Other commercial applications still require direct negotiation with the community.',
+    context: null },
+  { cat: 'Permission', code: 'TK NC',
+    name: 'TK Non-Commercial',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-non-commercial.png',
+    desc: 'Restricted to non-commercial purposes only. Any commercial use requires direct negotiation with and explicit approval from the community.',
+    context: null },
+  { cat: 'Permission', code: 'TK CO',
+    name: 'TK Community Use Only',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-community-use-only.png',
+    desc: 'Access limited to community members only. External researchers, institutions, or individuals must seek direct community permission before accessing or using this material.',
+    context: null },
+  { cat: 'Permission', code: 'TK O',
+    name: 'TK Outreach',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-outreach.png',
+    desc: 'Designates material specifically created for educational outreach. Broader sharing and use for educational purposes is encouraged and community-approved.',
+    context: null },
+  { cat: 'Permission', code: 'TK CB',
+    name: 'TK Open to Collaboration',
+    icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-open-to-collaboration.png',
+    desc: 'Signals community receptiveness to research partnerships and collaborative projects. Contact the community to discuss — direct engagement and relationship-building is expected before commencing.',
+    context: null },
 ];
 
 // ════════════════════════════════════════════════
@@ -892,6 +1094,13 @@ function wordCard(w) {
         ${w.alternatives.length > 0
           ? `<span class="badge badge-neutral">${w.alternatives.length} alt${w.alternatives.length > 1 ? 's' : ''}</span>`
           : ''}
+        ${normalizeTags(w.tags).map(t => {
+          const def = TK_LABELS.find(l => l.name === t.label);
+          return def
+            ? `<img src="${esc(def.icon)}" class="tk-icon-card" loading="lazy"
+                    alt="${esc(def.code)}" title="${esc(def.name)}${t.context ? ' — ' + t.context : ''}">`
+            : '';
+        }).join('')}
       </div>
       <div class="word-card-footer">
         <span>${esc(fmtDate(w.createdAt))}</span>
@@ -1095,8 +1304,23 @@ function viewWordDetail(id) {
       </div>` : ''}
       ${w.tags.length > 0 ? `<hr class="divider">
       <div class="detail-field">
-        <div class="detail-label">TK Labels</div>
-        <div class="tags-list" style="margin-top:.25rem">${w.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+        <div class="detail-label">TK Labels
+          <a href="https://localcontexts.org/labels/traditional-knowledge-labels/"
+             target="_blank" rel="noopener"
+             style="text-transform:none;letter-spacing:0;font-weight:400;font-size:.7rem;color:var(--primary);margin-left:.35rem">
+            Local Contexts ↗
+          </a>
+        </div>
+        <div class="tk-chips" style="margin-top:.35rem">
+          ${normalizeTags(w.tags).map(t => {
+            const def = TK_LABELS.find(l => l.name === t.label);
+            return `<div class="tk-chip"${def ? ` data-tip="${esc(def.desc)}"` : ''}>
+              ${def ? `<img src="${esc(def.icon)}" class="tk-icon-sm" alt="${esc(def.code)}" loading="lazy">` : ''}
+              <span>${esc(t.label)}</span>
+              ${t.context ? `<span class="tk-chip-ctx"> — ${esc(t.context)}</span>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
       </div>` : ''}
       <div style="margin-top:1rem;font-size:.78rem;color:var(--text-light)">
         Proposed by ${esc(w.proposedBy || '—')} · Added ${fmtDate(w.createdAt)}
@@ -1119,16 +1343,37 @@ function viewWordDetail(id) {
     </div>`;
 }
 
+// ── TK Label form item helper ──────────────────
+function tkLabelFormItem(l, isChk, ctxValue) {
+  const ctxKey = 'tk_ctx_' + l.name.replace(/\W+/g, '_');
+  return `<div class="tk-label-item${isChk ? ' is-checked' : ''}" data-tip="${esc(l.desc)}">
+    <label class="tk-label-row">
+      <input type="checkbox" name="tags" value="${esc(l.name)}" data-tk-chk="1"${isChk ? ' checked' : ''}>
+      <img src="${esc(l.icon)}" class="tk-icon-lg" alt="${esc(l.code)}" loading="lazy">
+      <div class="tk-lbl-text">
+        <div class="tk-lbl-name">${esc(l.name)}<span class="tk-lbl-code">${esc(l.code)}</span></div>
+      </div>
+    </label>
+    ${l.context ? `<div class="tk-ctx-wrap"${isChk ? '' : ' style="display:none"'}>
+      <input type="text" name="${esc(ctxKey)}"
+             placeholder="${esc(l.context.placeholder)}"
+             value="${ctxValue}" autocomplete="off">
+    </div>` : ''}
+  </div>`;
+}
+
 // ── Word Form ──────────────────────────────────
 function viewWordForm(id) {
   const w = id ? DB.getWord(id) : null;
   const title = w ? `Edit: ${w.word}` : 'Propose a New Word';
   const infList = DB.getInformants();
 
-  const val    = (f, def='') => w ? esc(w[f] ?? def) : def;
-  const sel    = (f, v) => (w && w[f] === v) ? 'selected' : '';
-  const chk    = tag  => (w?.tags?.includes(tag)) ? 'checked' : '';
-  const infSel = iid  => (w?.informantIds?.includes(iid)) ? 'selected' : '';
+  const val      = (f, def='') => w ? esc(w[f] ?? def) : def;
+  const sel      = (f, v) => (w && w[f] === v) ? 'selected' : '';
+  const normTags = normalizeTags(w?.tags || []);
+  const chk      = tagName => normTags.some(t => t.label === tagName) ? 'checked' : '';
+  const tagCtx   = tagName => esc(normTags.find(t => t.label === tagName)?.context || '');
+  const infSel   = iid  => (w?.informantIds?.includes(iid)) ? 'selected' : '';
   const effLangs = getLanguages(w);
 
   return `
@@ -1241,18 +1486,22 @@ function viewWordForm(id) {
           </div>`}
           <div class="form-group span-2">
             <label>TK Labels</label>
-            <div class="field-hint" style="margin-bottom:.5rem">
+            <div class="field-hint" style="margin-bottom:.6rem">
               Select applicable
               <a href="https://localcontexts.org/labels/traditional-knowledge-labels/" target="_blank"
-                 rel="noopener" style="color:var(--primary)">Traditional Knowledge Labels</a>.
+                 rel="noopener" style="color:var(--primary)">Traditional Knowledge Labels</a>
+              from <a href="https://localcontexts.org" target="_blank" rel="noopener"
+                      style="color:var(--primary)">Local Contexts</a>.
+              Hover any label to see usage guidance.
+              Labels marked with a context field will reveal an input when selected.
             </div>
-            <div class="checkbox-grid">
-              ${TK_LABELS.map(t => `
-                <label class="checkbox-label">
-                  <input type="checkbox" name="tags" value="${esc(t)}" ${chk(t)}>
-                  ${esc(t)}
-                </label>`).join('')}
-            </div>
+            ${['Provenance','Protocol','Permission'].map(cat => `
+              <div class="tk-cat-hd">${cat}</div>
+              <div class="tk-label-grid">
+                ${TK_LABELS.filter(l => l.cat === cat)
+                  .map(l => tkLabelFormItem(l, chk(l.name) === 'checked', tagCtx(l.name)))
+                  .join('')}
+              </div>`).join('')}
           </div>
         </div>
       </div>
@@ -1481,13 +1730,32 @@ function attachFormHandlers(route) {
     });
   });
 
+  // TK label checkbox toggles (show/hide context input + checked styling)
+  document.querySelectorAll('[data-tk-chk]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const item = cb.closest('.tk-label-item');
+      if (!item) return;
+      item.classList.toggle('is-checked', cb.checked);
+      const ctx = item.querySelector('.tk-ctx-wrap');
+      if (ctx) ctx.style.display = cb.checked ? '' : 'none';
+    });
+  });
+
   // Word form
   const wordForm = document.getElementById('word-form');
   if (wordForm) {
     wordForm.addEventListener('submit', e => {
       e.preventDefault();
       const fd = new FormData(wordForm);
-      const tags = fd.getAll('tags');
+      // Build tags as { label, context? } objects
+      const tags = fd.getAll('tags').map(label => {
+        const def = TK_LABELS.find(l => l.name === label);
+        if (def && def.context) {
+          const ctx = (fd.get('tk_ctx_' + label.replace(/\W+/g, '_')) || '').trim();
+          return ctx ? { label, context: ctx } : { label };
+        }
+        return { label };
+      });
       const infIds = fd.getAll('informantIds');
       const selectedLangs = fd.getAll('languages');
       if (selectedLangs.length === 0) {
