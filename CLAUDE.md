@@ -10,13 +10,13 @@ proposed → endorsed → in-dictionary status.
 
 Primary source of truth for requirements: `terms-of-reference.md`
 Living specification: `spec.md`
-Application: `index.html` (single file, no build step, no server)
+Application: `word-development-database.html` (single file, no build step, no server)
 
 ---
 
 ## Standing instructions
 
-### After every change to `index.html`
+### After every change to `word-development-database.html`
 
 Update `spec.md` to reflect any changes to:
 - Data models (new fields, removed fields, changed types)
@@ -34,8 +34,8 @@ update the relevant section(s) fully.
 
 ### When given new instructions
 
-1. Read `spec.md` and `index.html` before making changes
-2. Make changes to `index.html`
+1. Read `spec.md` and `word-development-database.html` before making changes
+2. Make changes to `word-development-database.html`
 3. Update `spec.md` to match
 4. Update the sample data
 
@@ -43,7 +43,7 @@ update the relevant section(s) fully.
 
 ## Architecture rules (do not change without updating spec)
 
-- **Single file**: everything lives in `index.html` — HTML, CSS, JS
+- **Single file**: everything lives in `word-development-database.html` — HTML, CSS, JS
 - **No build step, no bundler, no npm**: must be hostable by dropping the
   file onto any static web server or opening locally in a browser
 - **No external runtime dependencies**: no CDN scripts, no framework imports.
