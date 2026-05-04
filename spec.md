@@ -1,6 +1,6 @@
 # Word Development Database - Specification
 
-**Version:** 1.5
+**Version:** 1.6
 **Last updated:** 2026-05-04
 **Application file:** `word-development-database.html`
 **Terms of reference:** `terms-of-reference.md`
@@ -94,6 +94,7 @@ Viewer settings are local-only and are not included in export.
 | `statusChangedAt` | ISO string | yes | Last workflow transition timestamp |
 | `proposedBy` | string | no | Public profile label or group label |
 | `proposedById` | string | no | Referenced profile ID |
+| `createdById` | string | no | Profile ID of the user who submitted the record into triage; used for triage visibility |
 | `needId` | string | no | Linked need ID |
 | `alternatives` | Alternative[] | yes | Inline alternatives |
 | `endorsements` | Endorsement[] | yes | Inline endorsements |
@@ -221,6 +222,10 @@ Profiles unify users and informants for the demo.
 { "label": "TK Clan", "context": "Example community" }
 ```
 
+`context` stores the attributed person, group, community, creator, or protocol
+detail when a label needs one. `TK Attribution` uses the selected informant
+list as its context value.
+
 ### 4.2 Catalogue
 
 The app still carries the full Local Contexts catalogue across Provenance,
@@ -234,6 +239,8 @@ Protocol, and Permission categories.
   word reaches `endorsed` or `in-dictionary`
 - `obsolete` and `recycle-bin` words show neither verification label
 - When rendering label names, the `TK ` prefix is omitted
+- attribution / provenance labels are captured at creation time so they can
+  track who or what the work is attributed to, independent of the entry creator
 - Cultural authorities can still edit all non-verification TK labels from the
   word edit form in any workflow state
 
@@ -251,8 +258,12 @@ Protocol-based filtering currently considers only:
 
 Rules:
 
-- general viewers only see a word if they have selected **all** required
-  protocol tags on their profile
+- triage words are visible only to cultural authorities and the profile that
+  originally submitted that triage record
+- non-authority viewers do not see protocol labels on triage words, including
+  draft protocol labels entered at creation time
+- from `proposed` onward, general viewers only see a word if they have selected
+  **all** required protocol tags on their profile
 - provenance and permission labels are ignored by this filter
 - `TK Seasonal` is always enabled by default
 - authority profiles bypass protocol filtering in the demo
@@ -275,6 +286,9 @@ Rules:
 
 - new words are created in `triage`
 - triage exists so labels can be reviewed before wider proposal circulation
+- triage records retain the submitting profile separately from attribution so
+  creator-only visibility can be enforced without changing who the word is
+  attributed to
 - a cultural-authority endorsement on a `proposed` word automatically promotes it to `endorsed`
 - the manual advance button supports:
   - `triage -> proposed`
@@ -370,7 +384,11 @@ profile where an `actorId` is present.
 
 - new words default to `triage`
 - need-linked creation prefills from the linked need
-- general users do not choose TK labels at creation time
+- all creators can seed attribution labels and a draft protocol tag set at
+  creation time
+- `TK Attribution` is populated from the selected informants
+- general users do not see protocol labels on triage records, even when they
+  can still view their own triage submission
 - authority profiles can edit non-verification TK labels
 - the acting profile is shown as the change-history actor
 - delete button is only shown for `obsolete` and `recycle-bin`
@@ -398,7 +416,10 @@ profile where an `actorId` is present.
 Sample data now demonstrates:
 
 - multiple profile types: authority, general user, and informant-only
+- creator-only visibility for triage entries
 - protocol filtering using women-related, seasonal, and sensitive tags
+- attribution labels with explicit context values, including `TK Attribution`
+  derived from informant lists
 - triage, proposed, endorsed, in-dictionary, obsolete, and recycle-bin states
 - automatic need recycling
 - non-sensitive demo-only identity data
@@ -409,6 +430,7 @@ Sample data now demonstrates:
 
 | Date | Version | Notes |
 |---|---|---|
+| 2026-05-04 | 1.6 | Word creation now captures attribution labels and draft protocol tags during triage; `TK Attribution` uses selected informants as its value; triage words are visible only to authorities and their submitting profile, while protocol labels remain hidden from non-authority viewers until the word reaches `proposed`. |
 | 2026-05-04 | 1.5 | Workflow expanded to `triage`, `obsolete`, and `recycle-bin`; automatic 6-month recycling for words and needs; verification labels moved out of creation-time selection and managed automatically; protocol-based visibility filtering added via demo viewer profiles; profiles now unify users and informants and carry acting identity for history; word creation from needs now prefills fields; sample data updated to demonstrate filtering and profile modes. |
 | 2026-05-04 | 1.4 | Community Needs added. |
 | 2026-05-04 | 1.3 | Collaborative contributions, change history, split, and merge added. |

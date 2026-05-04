@@ -944,6 +944,12 @@ function normalizeTags(tags) {
     .map(t => typeof t === 'string' ? { label: t } : (t && t.label ? t : null))
     .filter(Boolean);
 }
+function tkLabelDef(name) {
+  return TK_LABELS.find(l => l.name === name) || null;
+}
+function isProtocolTag(name) {
+  return tkLabelDef(name)?.cat === 'Protocol';
+}
 function stripTk(name) {
   return String(name || '').replace(/^TK\s+/, '');
 }
@@ -993,9 +999,14 @@ function applyManagedVerificationTag(status, tags) {
   const managed = managedVerificationLabel(status);
   return managed ? [...clean, { label: managed }] : clean;
 }
-function visibleTagsForWord(word) {
+function visibleTagsForWord(word, profile = null) {
   if (!word || word.status === 'obsolete') return [];
-  return normalizeTags(applyManagedVerificationTag(word.status, word.tags));
+  const effectiveProfile = profile || getCurrentProfile();
+  const tags = normalizeTags(applyManagedVerificationTag(word.status, word.tags));
+  if (word.status === 'triage' && !isAuthorityProfile(effectiveProfile)) {
+    return tags.filter(t => !isProtocolTag(t.label));
+  }
+  return tags;
 }
 const PROTOCOL_VISIBILITY_TAGS = [
   'TK Seasonal',
@@ -1019,14 +1030,42 @@ function getProfileProtocolPrefs(profile) {
   prefs.add('TK Seasonal');
   return [...prefs];
 }
+function wordCreatorId(word) {
+  if (!word) return null;
+  return word.createdById || word.history?.[0]?.actorId || word.proposedById || null;
+}
 function wordVisibleToProfile(word, profile) {
   if (!word) return false;
   if (isAuthorityProfile(profile)) return true;
+  if ((word.status || 'triage') === 'triage') {
+    const creatorId = wordCreatorId(word);
+    return !!creatorId && creatorId === profile?.id;
+  }
   const required = visibleTagsForWord(word)
     .map(t => t.label)
     .filter(label => PROTOCOL_VISIBILITY_TAGS.includes(label));
   const prefs = new Set(getProfileProtocolPrefs(profile));
   return required.every(label => prefs.has(label));
+}
+function buildTagFromForm(label, fd, informantIds) {
+  const def = tkLabelDef(label);
+  if (!def) return null;
+  if (label === 'TK Attribution') {
+    const informantNames = (informantIds || [])
+      .map(iid => publicProfileName(DB.getInformant(iid)))
+      .filter(Boolean);
+    return informantNames.length ? { label, context: informantNames.join(', ') } : { label };
+  }
+  if (def.context) {
+    const ctx = (fd.get('tk_ctx_' + label.replace(/\W+/g, '_')) || '').trim();
+    return ctx ? { label, context: ctx } : { label };
+  }
+  return { label };
+}
+function summarizeTagList(tags) {
+  return normalizeTags(tags)
+    .map(t => t.context ? `${t.label}: ${t.context}` : t.label)
+    .join('; ');
 }
 function visibleWordsForProfile(words, profile) {
   return (words || []).filter(w => wordVisibleToProfile(w, profile));
@@ -1180,8 +1219,9 @@ const SAMPLE = {
       need: 'Extremely common in everyday speech. Children need this word constantly, and the community currently defaults to English.',
       origin: 'Derived from yarraman (horse) + gali (going/travelling). The horse was the traditional means of long-distance travel; this compound extends that concept to modern vehicles. This pattern mirrors how several neighbouring languages handled similar coinages for introduced transport.',
       notes: 'Discussed at the 2024 Walgett gathering. Some speakers favour a direct phonological borrowing (see alternatives). The committee noted that the compound form has been warmly received by children in the language nest program.',
+      createdById: 'inf-s2',
       informantIds: ['inf-s1', 'inf-s2'],
-      tags: [{ label: 'TK Attribution' }, { label: 'TK Seasonal', context: 'Shared openly during winter learning camp' }],
+      tags: [{ label: 'TK Attribution', context: 'Authority A, Teacher B' }, { label: 'TK Seasonal', context: 'Shared openly during winter learning camp' }],
       status: 'endorsed',
       statusChangedAt: '2026-01-15T00:00:00Z',
       proposedBy: 'Teacher B',
@@ -1216,8 +1256,9 @@ const SAMPLE = {
       need: 'Children and adults reach for this word dozens of times a day. Without a language word, English intrudes into the most everyday conversations and weakens immersion programs.',
       origin: 'ngurambang (country/home/place) + dhawu (word/voice/speech). Literally "voice from country" or "voice across country" — grounding communication technology in the deep meaning of ngurambang and the idea of carrying someone\'s voice across distance to home.',
       notes: 'Raised at the 2025 workshop. It remains in triage so authorities can review labels before wider circulation.',
+      createdById: 'inf-s2',
       informantIds: ['inf-s2'],
-      tags: [{ label: 'TK Clan', context: 'Yuwaalaraay and Yuwaaliyaay peoples, Walgett region' }, { label: 'TK Women General' }],
+      tags: [{ label: 'TK Attribution', context: 'Teacher B' }, { label: 'TK Clan', context: 'Yuwaalaraay and Yuwaaliyaay peoples, Walgett region' }, { label: 'TK Women General' }],
       status: 'triage',
       statusChangedAt: '2026-02-20T00:00:00Z',
       proposedBy: 'Teacher B',
@@ -1249,8 +1290,9 @@ const SAMPLE = {
       need: 'Traditional Gamilaraay has no word for electricity. The concept is needed for practical everyday speech, for teaching children about the natural and built environment, and for science education in language.',
       origin: 'Bulaarr is attested as a word for lightning in archival materials (cf. Mathews 1903; Ridley 1875). The semantic extension from lightning to electricity is direct and grounds the new usage firmly in ancestral knowledge — electricity is understood as the same power the sky holds.',
       notes: 'This word is already in informal use among several speaker families. The cultural authority committee reviewed archival attestation in January 2024 and formally endorsed its inclusion in the main dictionary.',
+      createdById: 'inf-s1',
       informantIds: ['inf-s1', 'inf-s4'],
-      tags: [{ label: 'TK Attribution' }],
+      tags: [{ label: 'TK Attribution', context: 'Authority A, Archive Source D' }],
       status: 'in-dictionary',
       statusChangedAt: '2024-01-10T00:00:00Z',
       proposedBy: 'Authority A',
@@ -1279,8 +1321,9 @@ const SAMPLE = {
       need: 'A traditional term retained here only as a benign demo example for access filtering.',
       origin: 'Demo-only entry created to exercise women-related protocol filtering without using sensitive content.',
       notes: 'Visible only when the viewer has selected the corresponding women-related protocol preference.',
+      createdById: 'inf-s2',
       informantIds: ['inf-s2'],
-      tags: [{ label: 'TK Women General' }],
+      tags: [{ label: 'TK Community Voice', context: 'Women language educators circle' }, { label: 'TK Women General' }],
       status: 'proposed',
       statusChangedAt: '2026-04-01T00:00:00Z',
       proposedBy: 'Teacher B',
@@ -1303,8 +1346,9 @@ const SAMPLE = {
       need: 'Demo-only entry for sensitive protocol filtering.',
       origin: 'Constructed for interface testing only.',
       notes: 'This record should be hidden from general users unless they explicitly enable the culturally sensitive preference.',
+      createdById: 'inf-s1',
       informantIds: ['inf-s1'],
-      tags: [{ label: 'TK Culturally Sensitive', context: 'Demo-only sensitivity flag' }],
+      tags: [{ label: 'TK Creative', context: 'Authority A workshop draft' }, { label: 'TK Culturally Sensitive', context: 'Demo-only sensitivity flag' }],
       status: 'proposed',
       statusChangedAt: '2026-04-02T00:00:00Z',
       proposedBy: 'Authority A',
@@ -1327,8 +1371,9 @@ const SAMPLE = {
       need: 'Demonstrates the obsolete state.',
       origin: 'Older modern coinage replaced by a better-supported form.',
       notes: 'Verification labels are intentionally hidden when a record is obsolete.',
+      createdById: 'inf-s4',
       informantIds: ['inf-s4'],
-      tags: [{ label: 'TK Attribution' }],
+      tags: [{ label: 'TK Attribution', context: 'Archive Source D' }],
       status: 'obsolete',
       statusChangedAt: '2026-03-12T00:00:00Z',
       proposedBy: 'Archive Source D',
@@ -1400,7 +1445,7 @@ const TK_LABELS = [
     name: 'TK Attribution',
     icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-attribution.png',
     desc: 'Identifies the primary cultural authority for this material. Use to recognise and name whose knowledge underpins this word and its development.',
-    context: null },
+    context: { placeholder: 'Filled automatically from the selected informants' } },
   { cat: 'Provenance', code: 'TK CL',
     name: 'TK Clan',
     icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-clan.png',
@@ -1420,12 +1465,12 @@ const TK_LABELS = [
     name: 'TK Community Voice',
     icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-community-voice.png',
     desc: 'Reflects the perspectives and interests of the whole community. Use when the community as a collective (not just individuals) has a stake in how this material is used.',
-    context: null },
+    context: { placeholder: 'Community, committee, or collective voice represented' } },
   { cat: 'Provenance', code: 'TK CR',
     name: 'TK Creative',
     icon: 'https://localcontexts.org/wp-content/uploads/2024/08/tk-creative.png',
     desc: 'Marks contemporary creative works by an Indigenous creator. The creator retains rights over how this material is used and circulated.',
-    context: null },
+    context: { placeholder: 'Creator, artists, or work attributed' } },
   // ── Protocol ──
   { cat: 'Protocol', code: 'TK V',
     name: 'TK Verified',
@@ -1672,6 +1717,9 @@ function viewWordDetail(id) {
   if (!w) return `<a href="#/words" class="back-link">← Back</a><p>Word not found.</p>`;
   const currentProfile = getCurrentProfile();
   if (!wordVisibleToProfile(w, currentProfile)) {
+    if ((w.status || 'triage') === 'triage') {
+      return `<a href="#/words" class="back-link">← Back</a><p>This triage entry is only visible to cultural authorities and the profile that submitted it.</p>`;
+    }
     return `<a href="#/words" class="back-link">← Back</a><p>This word is hidden by the current protocol-tag settings for <strong>${esc(publicProfileName(currentProfile))}</strong>.</p>`;
   }
 
@@ -2135,6 +2183,7 @@ function viewWordDetail(id) {
 // ── TK Label form item helper ──────────────────
 function tkLabelFormItem(l, isChk, ctxValue) {
   const ctxKey = 'tk_ctx_' + l.name.replace(/\W+/g, '_');
+  const isAutoAttribution = l.name === 'TK Attribution';
   return `<div class="tk-label-item${isChk ? ' is-checked' : ''}" data-tip="${esc(l.desc)}">
     <label class="tk-label-row">
       <input type="checkbox" name="tags" value="${esc(l.name)}" data-tk-chk="1"${isChk ? ' checked' : ''}>
@@ -2146,7 +2195,8 @@ function tkLabelFormItem(l, isChk, ctxValue) {
     ${l.context ? `<div class="tk-ctx-wrap"${isChk ? '' : ' style="display:none"'}>
       <input type="text" name="${esc(ctxKey)}"
              placeholder="${esc(l.context.placeholder)}"
-             value="${ctxValue}" autocomplete="off">
+             value="${ctxValue}" autocomplete="off"${isAutoAttribution ? ' readonly' : ''}>
+      ${isAutoAttribution ? '<div class="field-hint">Uses the currently selected informants as the attribution value.</div>' : ''}
     </div>` : ''}
   </div>`;
 }
@@ -2173,6 +2223,9 @@ function viewWordForm(id, preNeedId = null) {
   const tagCtx   = tagName => esc(normTags.find(t => t.label === tagName)?.context || '');
   const infSel   = iid  => (w?.informantIds?.includes(iid)) ? 'selected' : '';
   const effLangs = w ? getLanguages(w) : (linkedNeed?.languages || []);
+  const creationTagCats = ['Provenance', 'Protocol'];
+  const canEditAllTags = !!currentProfile?.isAuthority;
+  const canSeedDraftTags = !w || canEditAllTags;
 
   return `
     <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="back-link">← Back</a>
@@ -2324,7 +2377,7 @@ function viewWordForm(id, preNeedId = null) {
           </div>`}
           <div class="form-group span-2">
             <label>TK Labels</label>
-            ${currentProfile?.isAuthority ? `
+            ${canEditAllTags ? `
               <div class="field-hint" style="margin-bottom:.6rem">
                 Cultural authorities can update labels in any state. <strong>Verified</strong> and <strong>Non-Verified</strong>
                 are managed automatically by the workflow and are not selectable here.
@@ -2336,10 +2389,23 @@ function viewWordForm(id, preNeedId = null) {
                     .map(l => tkLabelFormItem(l, chk(l.name) === 'checked', tagCtx(l.name)))
                     .join('')}
                 </div>`).join('')}
+            ` : canSeedDraftTags ? `
+              <div class="field-hint" style="margin-bottom:.6rem">
+                New entries can start with attribution labels and a draft protocol set during triage.
+                Draft protocol tags stay hidden from general viewers until the word moves to <strong>Proposed</strong>.
+                <strong>TK Attribution</strong> uses the selected informants as its value.
+              </div>
+              ${creationTagCats.map(cat => `
+                <div class="tk-cat-hd">${cat === 'Provenance' ? 'Attribution' : cat}</div>
+                <div class="tk-label-grid">
+                  ${TK_LABELS.filter(l => l.cat === cat && !['TK Verified', 'TK Non-Verified'].includes(l.name))
+                    .map(l => tkLabelFormItem(l, chk(l.name) === 'checked', tagCtx(l.name)))
+                    .join('')}
+                </div>`).join('')}
             ` : `
               <p style="font-size:.875rem;color:var(--text-muted);margin-top:.25rem">
-                Labels are now checked during triage and endorsement review. New proposals start with
-                <strong>Non-Verified</strong> automatically, and cultural authorities can update the rest later.
+                Attribution and draft protocol tags are set during creation and then reviewed during triage.
+                Cultural authorities can update labels after creation, while workflow verification tags remain automatic.
               </p>
             `}
           </div>
@@ -2968,6 +3034,19 @@ function attachFormHandlers(route) {
       if (ctx) ctx.style.display = cb.checked ? '' : 'none';
     });
   });
+  const syncAutoAttribution = () => {
+    const input = document.querySelector('input[name="tk_ctx_TK_Attribution"]');
+    if (!input) return;
+    const names = Array.from(document.querySelectorAll('select[name="informantIds"] option:checked'))
+      .map(opt => opt.textContent.split(' — ')[0].trim())
+      .filter(Boolean);
+    input.value = names.join(', ');
+  };
+  const informantSelect = document.querySelector('select[name="informantIds"]');
+  if (informantSelect) {
+    informantSelect.addEventListener('change', syncAutoAttribution);
+    syncAutoAttribution();
+  }
 
   // Word form
   const wordForm = document.getElementById('word-form');
@@ -2978,16 +3057,14 @@ function attachFormHandlers(route) {
       const infIds = fd.getAll('informantIds');
       const selectedLangs = fd.getAll('languages');
       const currentProfile = getCurrentProfile();
-      const selectedTags = currentProfile?.isAuthority
-        ? fd.getAll('tags').map(label => {
-            const def = TK_LABELS.find(l => l.name === label);
-            if (def && def.context) {
-              const ctx = (fd.get('tk_ctx_' + label.replace(/\W+/g, '_')) || '').trim();
-              return ctx ? { label, context: ctx } : { label };
-            }
-            return { label };
-          })
+      const allowTagSelection = !route.id || currentProfile?.isAuthority;
+      const selectedTags = allowTagSelection
+        ? fd.getAll('tags').map(label => buildTagFromForm(label, fd, infIds)).filter(Boolean)
         : [];
+      if (allowTagSelection && fd.getAll('tags').includes('TK Attribution') && infIds.length === 0) {
+        alert('Select at least one informant when using TK Attribution.');
+        return;
+      }
       if (selectedLangs.length === 0) {
         alert('Please select at least one language.');
         return;
@@ -3009,6 +3086,7 @@ function attachFormHandlers(route) {
         notes:           (fd.get('notes') || '').trim(),
         proposedBy:      (fd.get('proposedBy') || '').trim() || publicProfileName(currentProfile),
         proposedById:    currentProfile?.id || null,
+        createdById:     route.id ? (DB.getWord(route.id)?.createdById || currentProfile?.id || null) : (currentProfile?.id || null),
         status:          fd.get('status') || 'triage',
         statusChangedAt: now(),
         informantIds:    infIds,
@@ -3031,6 +3109,12 @@ function attachFormHandlers(route) {
         const oldLangs = getLanguages(old).sort().join(', ');
         const newLangs = [...data.languages].sort().join(', ');
         if (oldLangs !== newLangs) diff['languages'] = { from: oldLangs, to: newLangs };
+        const oldInformants = (old.informantIds || []).map(iid => publicProfileName(DB.getInformant(iid)) || iid).join(', ');
+        const newInformants = infIds.map(iid => publicProfileName(DB.getInformant(iid)) || iid).join(', ');
+        if (oldInformants !== newInformants) diff['informants'] = { from: oldInformants, to: newInformants };
+        const oldTags = summarizeTagList(applyManagedVerificationTag(old.status || 'triage', old.tags));
+        const newTags = summarizeTagList(data.tags);
+        if (oldTags !== newTags) diff['tags'] = { from: oldTags, to: newTags };
         const changedKeys = Object.keys(diff);
         const actionText = changedKeys.length
           ? `Edited: ${changedKeys.join(', ')}`
