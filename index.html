@@ -430,6 +430,16 @@
     /* ── Checkbox group ── */
     .checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem }
     @media (max-width: 480px) { .checkbox-grid { grid-template-columns: 1fr } }
+
+    /* ── Language multi-select ── */
+    .lang-select-grid { display: flex; flex-direction: column; gap: 0.45rem }
+    .lang-select-row {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 0.6rem;
+      align-items: center;
+    }
+    @media (max-width: 500px) { .lang-select-row { grid-template-columns: 1fr } }
     .checkbox-label {
       display: flex;
       align-items: center;
@@ -653,6 +663,14 @@ function statusBadge(s) {
 function langBadge(l) {
   return `<span class="badge badge-${esc(l)}">${langLabel(l)}</span>`;
 }
+function getLanguages(w) {
+  if (!w) return [];
+  if (w.languages && w.languages.length) return w.languages;
+  return w.language ? [w.language] : [];
+}
+function getSpelling(w, lang) {
+  return (w.spellingVariants && w.spellingVariants[lang]) || w.word || '';
+}
 function toast(msg) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -799,7 +817,7 @@ function viewWordList() {
   const all   = DB.getWords();
   const words = all.filter(w => {
     if (State.statusFilter !== 'all' && w.status !== State.statusFilter) return false;
-    if (State.langFilter   !== 'all' && w.language !== State.langFilter)  return false;
+    if (State.langFilter   !== 'all' && !getLanguages(w).includes(State.langFilter)) return false;
     if (State.search) {
       const q = State.search.toLowerCase();
       if (!w.word.toLowerCase().includes(q) && !w.gloss.toLowerCase().includes(q)) return false;
@@ -870,7 +888,7 @@ function wordCard(w) {
       </div>
       <div class="word-card-gloss">${esc(w.gloss)}</div>
       <div class="word-card-meta">
-        ${langBadge(w.language)}
+        ${getLanguages(w).map(langBadge).join('')}
         ${w.alternatives.length > 0
           ? `<span class="badge badge-neutral">${w.alternatives.length} alt${w.alternatives.length > 1 ? 's' : ''}</span>`
           : ''}
@@ -896,6 +914,10 @@ function viewWordDetail(id) {
   const infNames   = w.informantIds
     .map(iid => informants.find(i => i.id === iid)?.name || iid)
     .filter(Boolean);
+
+  const wordLangs = getLanguages(w);
+  const hasSpellingVariants = wordLangs.length > 1 ||
+    (w.spellingVariants && Object.keys(w.spellingVariants).length > 0);
 
   const workflowSteps = ['proposed','endorsed','in-dictionary'];
   const curIdx = workflowSteps.indexOf(w.status);
@@ -1015,7 +1037,7 @@ function viewWordDetail(id) {
     <div class="word-detail-gloss">${esc(w.gloss)}</div>
     <div class="word-detail-badges">
       ${statusBadge(w.status)}
-      ${langBadge(w.language)}
+      ${wordLangs.map(langBadge).join('')}
     </div>
     <div class="status-workflow">${workflowHtml}</div>
 
@@ -1041,6 +1063,17 @@ function viewWordDetail(id) {
     ${altFormHtml}
 
     <div class="section-card">
+      ${hasSpellingVariants ? `<div class="detail-field">
+        <div class="detail-label">Spellings by language</div>
+        <div class="detail-value">
+          ${wordLangs.map(l => {
+            const sp = getSpelling(w, l);
+            return `<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.3rem">
+              ${langBadge(l)}<em>${esc(sp)}</em>
+            </div>`;
+          }).join('')}
+        </div>
+      </div><hr class="divider">` : ''}
       <div class="detail-field">
         <div class="detail-label">Need — why this word is required</div>
         <div class="detail-value">${w.need ? nl2br(w.need) : '<em class="empty">Not specified</em>'}</div>
@@ -1092,10 +1125,11 @@ function viewWordForm(id) {
   const title = w ? `Edit: ${w.word}` : 'Propose a New Word';
   const infList = DB.getInformants();
 
-  const val   = (f, def='') => w ? esc(w[f] ?? def) : def;
-  const sel   = (f, v) => (w && w[f] === v) ? 'selected' : '';
-  const chk   = tag  => (w?.tags?.includes(tag)) ? 'checked' : '';
-  const infSel = iid => (w?.informantIds?.includes(iid)) ? 'selected' : '';
+  const val    = (f, def='') => w ? esc(w[f] ?? def) : def;
+  const sel    = (f, v) => (w && w[f] === v) ? 'selected' : '';
+  const chk    = tag  => (w?.tags?.includes(tag)) ? 'checked' : '';
+  const infSel = iid  => (w?.informantIds?.includes(iid)) ? 'selected' : '';
+  const effLangs = getLanguages(w);
 
   return `
     <a href="${w ? `#/words/${esc(id)}` : '#/words'}" class="back-link">← Back</a>
@@ -1105,19 +1139,34 @@ function viewWordForm(id) {
       <div class="form-section">
         <h3>Core Word Information</h3>
         <div class="form-grid">
-          <div class="form-group">
-            <label>Word in language <span class="req">*</span></label>
+          <div class="form-group span-2">
+            <label>Word / primary spelling <span class="req">*</span></label>
             <input type="text" name="word" value="${val('word')}" required
-                   placeholder="e.g. yarraman-gali" autocomplete="off">
+                   placeholder="e.g. yarraman-gali" autocomplete="off" id="word-primary-input">
+            <div class="field-hint">The default spelling, shared across all selected languages unless a language-specific override is entered below.</div>
           </div>
-          <div class="form-group">
-            <label>Language <span class="req">*</span></label>
-            <select name="language" required>
-              <option value="">— select —</option>
-              <option value="gamilaraay"  ${sel('language','gamilaraay')}>Gamilaraay</option>
-              <option value="yuwaalaraay" ${sel('language','yuwaalaraay')}>Yuwaalaraay</option>
-              <option value="yuwaaliyaay" ${sel('language','yuwaaliyaay')}>Yuwaaliyaay</option>
-            </select>
+          <div class="form-group span-2">
+            <label>Language(s) <span class="req">*</span></label>
+            <div class="field-hint" style="margin-bottom:.6rem">Select one or more languages. Enter a different spelling beside any language that needs it — or leave blank to use the primary spelling above.</div>
+            <div class="lang-select-grid">
+              ${[['gamilaraay','Gamilaraay'],['yuwaalaraay','Yuwaalaraay'],['yuwaaliyaay','Yuwaaliyaay']].map(([code, label]) => {
+                const isChecked = effLangs.includes(code);
+                const variantSpelling = esc(w?.spellingVariants?.[code] || '');
+                return `<div class="lang-select-row" data-lang-row="${code}">
+                  <label class="checkbox-label">
+                    <input type="checkbox" name="languages" value="${code}"
+                           data-lang-check="${code}" ${isChecked ? 'checked' : ''}>
+                    <span class="badge badge-${code}">${label}</span>
+                  </label>
+                  <input type="text" name="spelling_${code}"
+                         class="lang-spelling-input"
+                         placeholder="Leave blank to use the primary spelling"
+                         value="${variantSpelling}"
+                         ${isChecked ? '' : 'style="display:none"'}
+                         autocomplete="off">
+                </div>`;
+              }).join('')}
+            </div>
           </div>
           <div class="form-group span-2">
             <label>English gloss / meaning <span class="req">*</span></label>
@@ -1421,6 +1470,17 @@ function reRenderDetail(id) {
 // FORM HANDLERS
 // ════════════════════════════════════════════════
 function attachFormHandlers(route) {
+  // Language checkbox toggles (show/hide per-language spelling input)
+  document.querySelectorAll('[data-lang-check]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const row = cb.closest('.lang-select-row');
+      if (row) {
+        const input = row.querySelector('.lang-spelling-input');
+        if (input) input.style.display = cb.checked ? '' : 'none';
+      }
+    });
+  });
+
   // Word form
   const wordForm = document.getElementById('word-form');
   if (wordForm) {
@@ -1429,16 +1489,28 @@ function attachFormHandlers(route) {
       const fd = new FormData(wordForm);
       const tags = fd.getAll('tags');
       const infIds = fd.getAll('informantIds');
+      const selectedLangs = fd.getAll('languages');
+      if (selectedLangs.length === 0) {
+        alert('Please select at least one language.');
+        return;
+      }
+      const spellingVariants = {};
+      ['gamilaraay', 'yuwaalaraay', 'yuwaaliyaay'].forEach(lang => {
+        const v = (fd.get('spelling_' + lang) || '').trim();
+        if (v) spellingVariants[lang] = v;
+      });
       const data = {
-        word:         fd.get('word').trim(),
-        language:     fd.get('language'),
-        gloss:        fd.get('gloss').trim(),
-        need:         (fd.get('need') || '').trim(),
-        origin:       (fd.get('origin') || '').trim(),
-        notes:        (fd.get('notes') || '').trim(),
-        proposedBy:   (fd.get('proposedBy') || '').trim(),
-        status:       fd.get('status') || 'proposed',
-        informantIds: infIds,
+        word:            fd.get('word').trim(),
+        language:        selectedLangs[0],   // primary / backward-compat field
+        languages:       selectedLangs,
+        spellingVariants,
+        gloss:           fd.get('gloss').trim(),
+        need:            (fd.get('need') || '').trim(),
+        origin:          (fd.get('origin') || '').trim(),
+        notes:           (fd.get('notes') || '').trim(),
+        proposedBy:      (fd.get('proposedBy') || '').trim(),
+        status:          fd.get('status') || 'proposed',
+        informantIds:    infIds,
         tags,
       };
       if (route.id) {
